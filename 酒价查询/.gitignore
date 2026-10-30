@@ -1,0 +1,45 @@
+# Credentials and private runtime state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.private.json
+_accounts.json
+_seed_accounts.txt
+
+# Local environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.agents/
+.codex/
+
+# Business data and backups
+/*.json
+/tenants/
+*.db*
+*.sqlite*
+*.sql.gz
+/_bak/
+/_qa_backup/
+/_seed_backup/
+/_mariadb/
+/_shots/
+/docs/qa-ten-clients-*/
+*.log
+*.tar.gz
+*.tar.xz
+/release-part-*.txt
+/release-manifest.json
+/qa-expected.json
+
+# Local experiments, generated tasks and captured pages
+/_*
+/live_*.html
+/ops/*.generated.py
+/deploy_remote.py
+/zz.txt

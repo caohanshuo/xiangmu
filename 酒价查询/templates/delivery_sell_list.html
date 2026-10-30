@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block body_class %}admin{% endblock %}
+{% block title %}登记线下销售 · 业务员端{% endblock %}
+{% block body %}
+<div class="page-narrow pb-nav">
+  <div class="topbar" style="background:var(--green, #16a34a);color:#fff;border-bottom:none;">
+    <div class="brand"><div class="logo" style="background:rgba(255,255,255,.2);"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg></div><div><div class="title" style="color:#fff;">登记线下销售</div><div class="sub" style="color:rgba(255,255,255,.8);">由老板确认后生效</div></div></div>
+    <a href="/delivery/orders" style="color:rgba(255,255,255,.9);font-size:13px;font-weight:600;"> 关闭</a>
+  </div>
+
+  <div class="tabs" style="margin:16px 0;">
+    <a href="/delivery/orders" style="flex:1;text-align:center;">配送任务</a>
+    <a class="on" href="/delivery/sell" style="flex:1;text-align:center;">登记销售</a>
+    <a href="/sale/drafts" style="flex:1;text-align:center;">待确认</a>
+  </div>
+
+  <div class="card" style="padding:0;overflow:hidden;">
+    <table class="table">
+      <thead><tr><th>酒品</th><th>价</th><th>库存</th><th>操作</th></tr></thead>
+      <tbody>
+      {# ★ 必须用 r.idx（真实 wine_index）：列表已过滤掉下架酒品，
+         用 loop.index0 会把销售登记到别的酒上（T4）。 #}
+      {% for r in rows %}
+        {% set w = r.w %}
+        <tr class="{% if r.status == '缺货' %}row-out{% elif r.status == '预警' %}row-warn{% endif %}">
+          <td><div style="font-weight:600;">{{ w.name }}</div><div class="wine-meta">{{ w.aroma }} · {{ w.abv }}</div></td>
+          <td class="num">¥{{ w.price }}</td>
+          <td class="num">
+            {{ r.stock }}
+            {% if r.status == '缺货' %}<div class="badge badge-out" style="margin-top:3px;">缺货</div>
+            {% elif r.status == '预警' %}<div class="badge badge-low" style="margin-top:3px;">库存紧张</div>{% endif %}
+          </td>
+          <td>
+            {% if r.stock > 0 %}
+            <a class="btn btn-gold btn-sm" href="/delivery/wine/{{ r.idx }}/sell">登记</a>
+            {% else %}
+            <button class="btn btn-ghost btn-sm" disabled>无库存</button>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      {% if not rows %}
+        <tr><td colspan="4"><div class="empty" style="padding:34px 20px;"><div class="txt">暂无在售酒品</div></div></td></tr>
+      {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,102 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'inventory' %}
+{% block title %}手动入库 · 管理后台{% endblock %}
+{% block page_title %}手动入库{% endblock %}
+{% block page_actions %}<a class="btn btn-ghost btn-sm" href="/admin/inventory">关闭</a>{% endblock %}
+{% block content %}
+<div class="page-narrow" style="padding:0;max-width:720px;">
+  {% if msg %}<div class="alert alert-info"> {{ msg }}</div>{% endif %}
+  {% if err %}<div class="alert alert-error">⚠️ {{ err }}</div>{% endif %}
+
+  <form method="post" class="card">
+    <div class="field">
+      <label>选择酒品</label>
+      <select name="wine_index" id="wineSel" required>
+        <option value="">— 请选择 —</option>
+        {# ★ value 必须是真实下标 opt.idx（T4）：下拉过滤掉了下架酒品，
+           用循环序号会把货入到别的酒头上。
+           request.args.wine_index 是从「库存预警 → 去入库」带过来的，
+           它同样是真实 wine_index，可直接比对。 #}
+        {% for opt in wine_opts %}
+        <option value="{{ opt.idx }}" data-boxqty="{{ opt.box_qty }}" {% if request.args.get('wine_index') == opt.idx|string %}selected{% endif %}>{{ opt.name }}（现有 {{ opt.stock }} 瓶）</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>数量</label>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input type="number" name="qty" id="qtyInput" min="1" placeholder="数量" required style="flex:1;min-width:0;">
+        <select name="mode" id="modeSel" style="width:88px;flex:none;">
+          <option value="瓶">瓶</option>
+          <option value="箱">箱</option>
+        </select>
+      </div>
+      <div class="mini" id="unitHint" style="margin-top:6px;color:var(--text-3);"></div>
+    </div>
+    <div class="field">
+      <label>本次进价(元/瓶，可选)</label>
+      <input type="number" name="unit_cost" min="0" placeholder="留空表示不记录，0 表示确实是 0 元">
+    </div>
+    <div class="field">
+      <label>入库备注(可选)</label>
+      <input name="reason" placeholder="如：向某某酒业补货">
+    </div>
+    <button class="btn btn-primary btn-block">确认入库</button>
+  </form>
+
+  <div class="card" style="margin-top:14px;">
+    <div class="mini" style="line-height:1.8;">
+      · 入库会把库存<b>加上</b>本次数量，并记入库存流水。<br>
+      · 数量可选「箱」：选箱后自动按该酒<b>每箱瓶数</b>折算成瓶数再入库（审计始终是瓶）。<br>
+      · 「本次进价」<b>只留档在这条流水里，不会改动酒品的进价设置</b> ——
+        否则一次高价补货就会把之后所有销售的成本口径带偏。<br>
+      · 要调整用于算毛利的进价，请到「酒品 → 编辑 → 进价」单独修改。
+    </div>
+  </div>
+
+  <h2 style="font-size:15px;font-weight:600;margin:18px 0 10px;">当前库存</h2>
+  <div class="card table-scroll" style="padding:0;">
+    <table class="table">
+      <thead><tr><th>酒品</th><th>库存</th><th>安全线</th><th>状态</th></tr></thead>
+      <tbody>
+      {% for opt in wine_opts %}
+        <tr class="{% if opt.status == '缺货' %}row-out{% elif opt.status == '预警' %}row-warn{% endif %}">
+          <td>{{ opt.name }}</td>
+          <td class="num">{{ opt.stock }}</td>
+          <td class="num">{% if opt.safety_stock %}{{ opt.safety_stock }}{% else %}<span class="num-mute">—</span>{% endif %}</td>
+          <td>
+            {% if opt.status == '缺货' %}<span class="badge badge-out">缺货</span>
+            {% elif opt.status == '预警' %}<span class="badge badge-low">预警</span>
+            {% else %}<span class="badge badge-in">正常</span>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      {% if not wine_opts %}
+        <tr><td colspan="4"><div class="empty" style="padding:30px 20px;"><div class="txt">暂无在售酒品</div></div></td></tr>
+      {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<script>
+  // 入库/出库通用：根据所选酒品的每箱瓶数，按「箱」录入时实时换算成瓶数提示
+  function updUnitHint(){
+    var sel = document.getElementById('wineSel');
+    if(!sel) return;
+    var o = sel.options[sel.selectedIndex];
+    var bq = parseInt(o ? o.getAttribute('data-boxqty') : '1') || 1;
+    var mode = document.getElementById('modeSel').value;
+    var qty = parseInt(document.getElementById('qtyInput').value) || 0;
+    var h = '本酒每箱 ' + bq + ' 瓶' + (bq <= 1 ? '（未设整箱，按箱等同按瓶）' : '');
+    if(mode === '箱' && qty > 0){ h += ' → 约合 ' + (qty * bq) + ' 瓶'; }
+    document.getElementById('unitHint').textContent = h;
+  }
+  document.addEventListener('DOMContentLoaded', function(){
+    var ws = document.getElementById('wineSel'), ms = document.getElementById('modeSel'), qi = document.getElementById('qtyInput');
+    if(ws) ws.addEventListener('change', updUnitHint);
+    if(ms) ms.addEventListener('change', updUnitHint);
+    if(qi) qi.addEventListener('input', updUnitHint);
+    updUnitHint();
+  });
+</script>
+{% endblock %}

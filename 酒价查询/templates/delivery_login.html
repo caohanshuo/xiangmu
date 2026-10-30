@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block body_class %}admin{% endblock %}
+{% block title %}业务员登录 · 配送端{% endblock %}
+{% block body %}
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="logo" style="background:var(--green);color:#fff;"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg></div>
+    <h1>配送任务端</h1>
+    <p class="sub">请输入配送密码进入</p>
+    <form method="post" style="margin-top:20px;">
+      <div class="field">
+        <input type="password" name="pass" placeholder="配送密码" autofocus style="text-align:center;">
+      </div>
+      <button class="btn btn-success btn-block">进入配送任务</button>
+    </form>
+    <p style="font-size:12px;color:var(--text-3);margin-top:18px;"><a href="/admin/login" style="color:var(--green);">← 返回后台登录</a></p>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'wines' %}
+{% block title %}酒品管理 · 管理后台{% endblock %}
+{% block page_title %}酒品管理{% if wine_filter == 'low' %} <span class="mini">（仅显示库存预警）</span>{% endif %}{% endblock %}
+{% block page_actions %}
+<a class="btn btn-ghost btn-sm" href="/admin/stockin">入库</a>
+<a class="btn btn-ghost btn-sm" href="/admin/stocktake">盘点</a>
+<a class="btn btn-primary btn-sm" href="/admin/wine/add">+ 添加酒品</a>
+{% endblock %}
+{% block content %}
+  {% if low_count %}
+  <div class="alert alert-error" style="justify-content:space-between;">
+    <span>⚠️ 有 <b>{{ low_count }}</b> 款酒低于安全库存，需尽快补货</span>
+    {% if wine_filter == 'low' %}
+    <a class="btn btn-ghost btn-sm" href="/admin/wines">查看全部</a>
+    {% else %}
+    <a class="btn btn-ghost btn-sm" href="/admin/wines?filter=low">只看预警</a>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="card table-scroll" style="padding:0;">
+    <table class="table">
+      <thead><tr><th>酒品</th><th>单瓶价</th><th>整箱价</th><th>进价</th><th>库存</th><th>安全线</th><th>状态</th><th>操作</th></tr></thead>
+      <tbody>
+      {# ★ 必须遍历 rows 并用 r.idx：本页支持 ?filter=low 过滤，
+         用 loop.index0 会拿到「过滤后的序号」，编辑/登记直接打到别的酒上（T4）。 #}
+      {% for r in rows %}
+        {% set w = r.w %}
+        <tr class="{% if not w.get('deleted') %}{% if r.status == '缺货' %}row-out{% elif r.status == '预警' %}row-warn{% endif %}{% endif %}">
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="wine-thumb" style="width:40px;height:40px;font-size:16px;">{% if w.img and w.img.startswith('http') %}<img src="{{ w.img }}" style="width:100%;height:100%;border-radius:10px;object-fit:cover;">{% else %}{{ w.name[0] }}{% endif %}</div>
+              <div><div style="font-weight:600;">{{ w.name }}</div><div class="wine-meta">{{ w.aroma }} · {{ w.abv }}</div></div>
+            </div>
+          </td>
+          <td class="num">¥{{ w.price }}</td>
+          <td class="num">{% if w.get('box_price') %}¥{{ w.box_price }}<span class="wine-meta">/{{ w.box_qty }}瓶</span>{% else %}<span class="num-mute">—</span>{% endif %}</td>
+          {# 进价 0 视为「未维护」：显示成 0 会让老板误以为这款酒零成本、毛利 100% #}
+          <td class="num">{% if w.get('cost_price') %}¥{{ w.cost_price }}{% else %}<span class="num-mute">未设</span>{% endif %}</td>
+          <td class="num">{{ w.stock }}</td>
+          <td class="num">{% if w.get('safety_stock') %}{{ w.safety_stock }}{% else %}<span class="num-mute">—</span>{% endif %}</td>
+          <td>
+            {% if w.get('deleted') %}<span class="badge badge-out">已下架</span>
+            {% elif r.status == '缺货' %}<span class="badge badge-out">缺货</span>
+            {% elif r.status == '预警' %}<span class="badge badge-low">预警</span>
+            {% else %}<span class="badge badge-in">在售</span>{% endif %}
+          </td>
+          <td style="min-width:140px;">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <a class="btn btn-ghost btn-sm" href="/admin/wine/{{ r.idx }}/edit">编辑</a>
+              <a class="btn btn-gold btn-sm" href="/admin/wine/{{ r.idx }}/sell">登记销售</a>
+              <a class="btn btn-ghost btn-sm" href="/admin/inventory?wine_index={{ r.idx }}">流水</a>
+              <form method="post" action="/admin/wine/{{ r.idx }}/toggle" style="display:inline;"><button class="btn btn-ghost btn-sm" type="submit">{% if w.get('deleted') %}上架{% else %}下架{% endif %}</button></form>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      {% if not rows %}
+        <tr><td colspan="8"><div class="empty" style="padding:34px 20px;"><div class="ico"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M7 3h10l-1 6a4 4 0 0 1-8 0L7 3z"/><path d="M12 13v5"/><path d="M8.5 21h7"/></svg></div><div class="txt">没有符合条件的酒品</div></div></td></tr>
+      {% endif %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

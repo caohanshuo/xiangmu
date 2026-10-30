@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}我的订单 · 酒行通{% endblock %}
+{% block body %}
+<div class="page pb-nav">
+  <div class="topbar">
+    <a href="/customer" class="back" style="margin:0;">‹ 返回</a>
+    <div class="brand"><div class="title">我的订单</div></div>
+    <span style="width:40px;"></span>
+  </div>
+
+  {% if not orders %}
+  <div class="empty" style="margin-top:60px;"><svg class="ico ico-stroke" viewBox="0 0 24 24" style="width:42px;height:42px;color:var(--wine);"><path d="M3 7l9-4 9 4v10l-9 4-9-4V7z"/><path d="M3 7l9 4 9-4"/><path d="M12 11v10"/></svg><div class="txt">暂无订单<br><a href="/" style="color:var(--wine);">去逛逛 →</a></div></div>
+  {% else %}
+  <div style="margin-top:12px;">
+    {% for o in orders %}
+    {% if o.status in ('已配送','已完成','已送达') %}{% set stage = 4 %}{% elif o.status in ('配送中','配送员已接单') %}{% set stage = 3 %}{% elif o.status in ('已接单','已确认') %}{% set stage = 2 %}{% else %}{% set stage = 1 %}{% endif %}
+    <div class="deliver-card">
+      <div class="d-row">
+        <span class="d-label">订单 #{{ o.order_id }}</span>
+        <span class="badge {% if o.status in ('已配送','已完成') %}badge-done{% elif o.status=='已退货' %}badge-out{% else %}badge-pending{% endif %}">{{ o.status }}</span>
+      </div>
+      {% if o.status != '已退货' %}
+      <div class="order-progress" aria-label="订单进度">
+        {% for label in ['已下单','已接单','配送中','已送达'] %}<div class="order-step {% if stage >= loop.index %}done{% endif %} {% if stage == loop.index %}current{% endif %}"><span>{% if stage > loop.index %}✓{% else %}{{ loop.index }}{% endif %}</span><small>{{ label }}</small></div>{% if not loop.last %}<i class="{% if stage > loop.index %}done{% endif %}"></i>{% endif %}{% endfor %}
+      </div>
+      <div class="order-next">
+        {% if stage == 1 %}<b>接下来：</b>门店正在安排配送人员，请留意电话。
+        {% elif stage == 2 %}<b>接下来：</b>配送员已接单，准备出发。
+        {% elif stage == 3 %}<b>接下来：</b>商品正在送往您的地址，请保持电话畅通。
+        {% else %}<b>已送达：</b>{% if o.pay_status == '已结清' %}货款已结清，感谢您的光临。{% else %}请在收货时向配送员支付货款。{% endif %}
+        {% endif %}
+      </div>
+      {% endif %}
+      {% for it in o["items"] %}
+      <div style="display:flex;justify-content:space-between;font-size:14px;padding:4px 0;border-bottom:1px dashed var(--line);">
+        <span>{{ it.wine_name }} <span style="color:var(--orange);font-size:12px;">{{ it.mode }}×{{ it.qty }}</span></span>
+        <span style="font-weight:600;">¥{{ it.subtotal }}</span>
+      </div>
+      {% endfor %}
+      <div class="divider"></div>
+      <div class="d-row"><span class="d-label">合计</span><span class="deliver-qty">¥{{ o.total }} · {{ o.bottles }}瓶</span></div>
+      <div style="font-size:12px;color:var(--text-3);margin-top:6px;">{{ o.address }}{% if o.district %}（{{ o.district }}）{% endif %}</div>
+      <div style="font-size:12px;color:var(--text-3);margin-top:3px;">{{ o.phone }} · {{ o.date }}</div>
+      <div style="font-size:12px;margin-top:3px;">
+        付款状态：
+        <span class="{% if o.pay_status=='已结清' %}badge badge-done{% else %}badge badge-pending{% endif %}">{{ o.pay_status }}</span>
+        {% if o.remark %}<div style="color:var(--text-2);margin-top:4px;">{{ o.remark }}</div>{% endif %}
+      </div>
+      {% if o.staff_id %}<div style="font-size:12px;color:var(--green);margin-top:7px;">配送人员已安排，可在“联系服务员”中留言</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+<div class="bottom-nav">
+  <a href="/"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>首页</a>
+  <a href="/cart" style="position:relative;"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 4h2l2.4 12.2a2 2 0 0 0 2 1.8h8.6a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>购物车<span class="cart-badge" id="cartBadge" style="display:none;"></span></a>
+  <a class="active" href="/customer"><svg class="ico ico-stroke" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>我的</a>
+</div>
+
+<script>
+function updateBadge(){
+  var n=0; try{ JSON.parse(localStorage.getItem('wine_cart')||'[]').forEach(function(i){n+=i.qty;}); }catch(e){}
+  var b=document.getElementById('cartBadge');
+  if(n>0){b.style.display='flex';b.textContent=n>99?'99+':n;}else{b.style.display='none';}
+}
+updateBadge();
+</script>
+{% endblock %}

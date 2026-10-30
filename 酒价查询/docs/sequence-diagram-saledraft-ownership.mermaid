@@ -1,0 +1,131 @@
+sequenceDiagram
+    autonumber
+    participant U as 业务员/老板浏览器
+    participant R as app.py 草稿路由
+    participant F as store 门面(__init__.py)
+    participant B as json_backend / db_backend
+    participant G as store.dto 策略内核
+    participant D as 数据(JSON文件 / 关系库)
+
+    Note over U,D: 场景一 · 创建草稿（P0-3 归属必填）
+    U->>R: POST /admin/wine/3/sell (staff_id 下拉)
+    R->>R: role=_sale_draft_role()
+    alt role == delivery
+        R->>R: staff_id = session["staff_id"]（强制，永不读表单）
+    else role == admin
+        R->>R: staff_id = form.get("staff_id", type=int)
+    end
+    R->>F: create_sale_draft(idx, qty, info, staff_id, role, name)
+    F->>B: 透传
+    B->>D: 读 staff 有效集合 _active_staff_ids()
+    B->>G: assert_draft_staff_id(staff_id, valid_ids)
+    alt 为空 或 无效 id
+        G-->>B: raise BizError("必须指定经手业务员")
+        B-->>F: BizError
+        F-->>R: BizError
+        R-->>U: 原页回显 error，保留已选业务员
+    else 合法
+        G-->>B: int staff_id
+        B->>D: 写草稿(status=pending, staff_id=有效值)
+        B-->>F: draft dict
+        F-->>R: draft dict
+        R-->>U: 302 /sale/drafts
+    end
+
+    Note over U,D: 场景二 · 草稿列表分组（P0-1 / P0-4）
+    U->>R: GET /sale/drafts
+    R->>R: role, sid = _sale_draft_role(), _actor_staff_id()
+    alt delivery 会话缺 staff_id（异常会话）
+        R->>R: session.clear()
+        R-->>U: 302 /admin/login?t=delivery
+    end
+    R->>F: load_sale_drafts()
+    F->>B: 透传
+    B->>D: 读全量草稿
+    D-->>B: rows
+    B-->>F: list[dict]（db 侧经 sale_draft_to_dict）
+    F-->>R: list[dict]
+    alt role == delivery
+        R->>R: mine = [d for d in drafts if d.staff_id == sid]
+        R->>R: 待我确认 = mine & pending & initiator_role=='admin'
+        R->>R: 我登记的 = mine & pending & initiator_role=='delivery'
+        R->>R: 历史 = mine & status != pending
+        R->>R: 未分配组 = []（业务员永不可见）
+    else role == admin
+        R->>R: 三组按 initiator_role/status 全量（行为不变）
+        R->>R: 未分配组 = [d for d in drafts if d.staff_id is None]
+    end
+    R-->>U: 渲染 sale_drafts.html
+
+    Note over U,D: 场景三 · 确认草稿（P0-2 越权校验核心）
+    U->>R: GET /sale/draft/12/confirm
+    R->>R: role=_sale_draft_role(); sid=_actor_staff_id()
+    alt 未登录
+        R-->>U: 302 /admin/login
+    end
+    R->>F: confirm_sale_draft(12, role, name, actor_staff_id=sid)
+    F->>B: 同名同参透传（门面无 if）
+    B->>D: 取草稿行（db: SELECT ... FOR UPDATE）
+    D-->>B: draft
+    alt 不存在 或 status != pending
+        B-->>F: False
+    else draft.initiator_role == role
+        B-->>F: False（需对方复核，既有语义）
+    else
+        B->>G: can_actor_touch_draft(draft.staff_id, role, sid)
+        alt admin
+            G-->>B: True
+        else delivery 且 draft.staff_id 为 None
+            G-->>B: False（未分配，兜底拒绝 P0-4）
+        else delivery 且 draft.staff_id != sid
+            G-->>B: False（越权 P0-2）
+        else delivery 且 draft.staff_id == sid
+            G-->>B: True
+        end
+        alt 判定为 False
+            B-->>F: False（零副作用，不抛栈，不改数据）
+        else 判定为 True
+            B->>D: 库存校验（不足 → raise BizError）
+            B->>D: 按手机号关联 / 新建客户
+            B->>D: 写 orders（已完成/已结清，staff_id=draft.staff_id）
+            B->>D: 写 sales（进报表，staff_id=draft.staff_id）
+            B->>D: 扣库存
+            B->>D: 草稿置 confirmed + confirmed_by/at + customer_id/order_id
+            B-->>F: {order_id, customer_id, customer_created, temp_password}
+        end
+    end
+    F-->>R: dict | False
+    alt False
+        R-->>U: 302 /sale/drafts?notice=DRAFT_DENY_MSG（统一提示，不泄漏归属）
+    else dict
+        R-->>U: 302 /sale/drafts?notice=已确认，已扣库存并计入报表
+    end
+
+    Note over U,D: 场景四 · 驳回 / 撤回（同一 guard）
+    U->>R: GET /sale/draft/12/reject?reason=xx  或  /cancel
+    R->>F: reject_sale_draft(12, name, reason, actor_role=role, actor_staff_id=sid)
+    F->>B: 透传
+    B->>D: 取行（json: 先命中取出，禁止循环内先改后判）
+    B->>G: can_actor_touch_draft(draft.staff_id, role, sid)
+    alt False
+        B-->>F: False（状态保持 pending，零写入）
+    else True
+        B->>D: status=rejected/cancelled + rejected_by/reason/at
+        B-->>F: True
+    end
+    F-->>R: bool
+    R-->>U: 302 /sale/drafts?notice=…
+
+    Note over U,D: 场景五 · 老板指派未分配草稿（P0-4）
+    U->>R: POST /sale/draft/9/assign (staff_id)
+    R->>R: 仅 session["admin"] 放行，否则 302 登录
+    R->>F: assign_sale_draft(9, staff_id, actor_role="admin")
+    F->>B: 透传
+    B->>B: actor_role != "admin" → return False（双保险）
+    B->>D: 取行；status 必须 pending
+    B->>G: assert_draft_staff_id(staff_id, _active_staff_ids())
+    G-->>B: int 或 BizError
+    B->>D: 写 draft.staff_id
+    B-->>F: True
+    F-->>R: True
+    R-->>U: 302 /sale/drafts?notice=已指派

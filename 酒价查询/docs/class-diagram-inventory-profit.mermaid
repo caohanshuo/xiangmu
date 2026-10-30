@@ -1,0 +1,152 @@
+classDiagram
+    direction LR
+
+    %% ===================== 门面层 =====================
+    class store {
+        <<facade 门面 store/__init__.py>>
+        +load_inventory_logs() list~dict~
+        +save_inventory_logs(data) None
+        +list_inventory_logs(wine_index, change_type, date_from, date_to, limit) list~dict~
+        +stocktake(wine_index, actual, reason, operator_role, operator_name) dict|False
+        +stock_in(wine_index, qty, unit_cost, reason, operator_role, operator_name) dict|False
+        +low_stock_wines() list~dict~
+        +add_wine(fields) int
+        +update_wine(index, fields, operator_role, operator_name) bool
+        +create_order(customer_id, info, raw_items) dict
+        +confirm_sale_draft(draft_id, actor_role, actor_name, actor_staff_id) dict|False
+        +register_offline_sale(index, qty, staff_id, operator_role, operator_name) bool
+        +complete_return(rid, operator_role, operator_name) bool
+        -_backend() module
+    }
+
+    %% ===================== 后端实现 =====================
+    class json_backend {
+        <<module store/json_backend.py>>
+        +INVENTORY_LOGS_FILE str
+        +load_inventory_logs() list~dict~
+        +save_inventory_logs(data) None
+        +list_inventory_logs(...) list~dict~
+        +stocktake(...) dict|False
+        +stock_in(...) dict|False
+        +low_stock_wines() list~dict~
+        -_append_inventory_log(logs, wine, ctx) dict
+        -_next_log_id(logs) int
+    }
+
+    class db_backend {
+        <<module store/db_backend.py>>
+        +load_inventory_logs() list~dict~
+        +save_inventory_logs(data) None
+        +list_inventory_logs(...) list~dict~
+        +stocktake(...) dict|False
+        +stock_in(...) dict|False
+        +low_stock_wines() list~dict~
+        -_add_inventory_log(session, wine, ctx, idx2id) InventoryLog
+        -_wines_for_update(session) list~Wine~
+        -_txn(write) Session
+    }
+
+    %% ===================== DTO 契约层（纯函数） =====================
+    class dto {
+        <<module store/dto.py 纯函数 无IO>>
+        +DEFAULT_WAREHOUSE str
+        +CHANGE_TYPES tuple
+        +CHANGE_TYPE_LABELS dict
+        +OUT_TYPES tuple
+        +inventory_log_to_dict(l) dict
+        +apply_inventory_log(l, r, idx2id) None
+        +merge_wine_fields(current, form) dict
+        +stock_status(stock, safety_stock) str
+        +sale_cost(sale) int|None
+        +inventory_date_bounds(date_from, date_to) tuple
+        +wine_to_dict(w) dict
+        +apply_wine(w, r) None
+        +sale_to_dict(s) dict
+        +apply_sale(s, r, idx2id) None
+        +BizError
+    }
+
+    %% ===================== ORM 模型 =====================
+    class InventoryLog {
+        <<models.py 新增表 inventory_logs>>
+        +BigInteger id PK 由 id_seq 分配
+        +Integer wine_id FK~wines.id~ nullable
+        +Integer wine_index NOT NULL
+        +String128 wine_name NOT NULL
+        +String24 change_type NOT NULL
+        +Integer qty_change NOT NULL 有符号
+        +Integer stock_before NOT NULL
+        +Integer stock_after NOT NULL
+        +BigInteger order_id nullable 不建FK
+        +Integer draft_id nullable 不建FK
+        +BigInteger return_id nullable 不建FK
+        +Integer staff_id nullable 不建FK
+        +String16 operator_role NOT NULL
+        +String64 operator_name NOT NULL
+        +String255 reason NOT NULL
+        +Integer unit_cost nullable 进价留档
+        +String32 warehouse NOT NULL 默认仓
+        +String32 date_raw NOT NULL
+        +DateTime log_date nullable
+    }
+
+    class Wine {
+        <<models.py 扩字段>>
+        +Integer id PK
+        +Integer sort_index UK 即 wine_index
+        +String128 name
+        +Integer price
+        +Integer stock
+        +Integer cost_price NEW 默认0 单瓶成本
+        +Integer safety_stock NEW 默认0 安全库存
+        +Boolean deleted
+    }
+
+    class Sale {
+        <<models.py 扩字段>>
+        +BigInteger id PK
+        +Integer wine_index
+        +Integer quantity 瓶 可为负
+        +Integer total 可为负
+        +Integer cost_unit NEW nullable 单瓶成本快照
+        +Integer cost_total NEW nullable 可为负
+        +Integer staff_id nullable
+        +BigInteger order_id nullable
+        +String16 type_ 退货冲减
+        +String32 date_raw
+    }
+
+    class IdSeq {
+        <<models.py 序号表>>
+        +String32 seq_name PK
+        +BigInteger next_val
+    }
+
+    %% ===================== 应用层 =====================
+    class app_routes {
+        <<app.py 路由 老板端 admin only>>
+        +admin_wines() 加安全库存列+低库存筛选
+        +admin_add() 补 cost_price safety_stock
+        +admin_edit(index) 修T1 + edit_adjust 留痕
+        +admin_inventory() 库存流水页
+        +admin_stocktake(index) 盘点
+        +admin_stockin(index) 手动入库
+        +admin_profit() 毛利报表 三Tab
+        -_profit_agg(sales, wines, staff) dict
+    }
+
+    %% ===================== 关系 =====================
+    store ..> json_backend : STORAGE_MODE=json 分发
+    store ..> db_backend : STORAGE_MODE=db 分发
+    json_backend ..> dto : 复用纯函数保证双端语义一致
+    db_backend ..> dto : ORM 双向映射
+    db_backend ..> InventoryLog : 增删查
+    db_backend ..> Wine : SELECT FOR UPDATE
+    db_backend ..> Sale : 写成本快照
+    db_backend ..> IdSeq : next_seq inventory_log_id
+    dto ..> InventoryLog : inventory_log_to_dict / apply_inventory_log
+    dto ..> Wine : wine_to_dict / apply_wine
+    dto ..> Sale : sale_to_dict / apply_sale
+    InventoryLog "0..*" --> "0..1" Wine : wine_id 弱引用 SET NULL
+    Sale "0..*" --> "0..1" Wine : wine_id
+    app_routes ..> store : 只认门面 绝不碰 ORM

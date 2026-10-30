@@ -1,0 +1,297 @@
+classDiagram
+    direction LR
+
+    class Config {
+        +str STORAGE_MODE
+        +str DATABASE_URL
+        +str DB_HOST
+        +int DB_PORT
+        +str DB_USER
+        +str DB_PASSWORD
+        +str DB_NAME
+        +int POOL_SIZE
+        +int POOL_RECYCLE
+        +bool SQL_ECHO
+        +str ADMIN_PASS
+        +str SECRET_KEY
+    }
+
+    class Db {
+        -Engine _engine
+        -sessionmaker _SessionLocal
+        +get_engine() Engine
+        +session_scope() ContextManager
+        +ping() bool
+        +next_seq(session, name) int
+    }
+
+    class StoreFacade {
+        <<Facade / Router>>
+        -Backend _backend
+        +load_data() list~dict~
+        +save_data(list) None
+        +load_orders() list~dict~
+        +save_orders(list) None
+        +load_sales() list~dict~
+        +save_sales(list) None
+        +load_returns() list~dict~
+        +save_returns(list) None
+        +load_staff() list~dict~
+        +save_staff(list) None
+        +load_customers() list~dict~
+        +save_customers(list) None
+        +load_messages() list~dict~
+        +save_messages(list) None
+        +ensure_seed() None
+        +create_order(cid, form, items) int
+        +register_offline_sale(idx, qty, sid) None
+        +assign_order(oid, sid) None
+        +set_order_status(oid, status, sid) bool
+        +settle_order(oid, sid) bool
+        +create_return(oid, type, reason) int
+        +complete_return(rid) bool
+        +toggle_wine(idx) None
+        +add_address(cid, form) dict
+    }
+
+    class JsonBackend {
+        <<Backend>>
+        +DATA_FILE str
+        +ORDERS_FILE str
+        +load_data() list~dict~
+        +save_data(list) None
+        +_read(path) list
+        +_write(path, data) None
+        +_normalize_orders(list) list
+    }
+
+    class MysqlBackend {
+        <<Backend>>
+        +load_data() list~dict~
+        +save_data(list) None
+        +create_order(cid, form, items) int
+        +complete_return(rid) bool
+        -_sync_list(session, Model, rows, pk) None
+    }
+
+    class Dto {
+        <<Contract>>
+        +DT_FMT str
+        +wine_to_dict(Wine) dict
+        +order_to_dict(Order) dict
+        +sale_to_dict(Sale) dict
+        +customer_to_dict(Customer) dict
+        +staff_to_dict(Staff) dict
+        +return_to_dict(OrderReturn) dict
+        +message_to_dict(Message) dict
+        +parse_dt(str) datetime
+        +fmt_dt(datetime) str
+    }
+
+    class WineIndexMapper {
+        -dict _idx2id
+        -dict _id2idx
+        +index_to_id(idx) int
+        +id_to_index(wid) int
+        +invalidate() None
+        +reload(session) None
+    }
+
+    class Wine {
+        <<ORM>>
+        +int id PK
+        +int sort_index UK
+        +str name
+        +int price
+        +int box_price
+        +int box_qty
+        +int stock
+        +str abv
+        +str aroma
+        +str origin
+        +str volume
+        +str desc
+        +str color
+        +str img
+        +bool deleted
+    }
+
+    class Customer {
+        <<ORM>>
+        +int id PK
+        +str username UK
+        +str pw_hash
+        +str name
+        +str phone
+        +str district
+        +str created_at_raw
+    }
+
+    class CustomerAddress {
+        <<ORM>>
+        +int id PK
+        +int customer_id FK
+        +int local_id
+        +str name
+        +str phone
+        +str district
+        +str detail
+        +str tag
+        +bool is_default
+        +int sort_no
+    }
+
+    class Order {
+        <<ORM>>
+        +int order_id PK
+        +int customer_id FK
+        +str customer
+        +str phone
+        +str address
+        +str district
+        +int address_id
+        +str remark
+        +int total
+        +int bottles
+        +str pay_method
+        +str pay_status
+        +str status
+        +int staff_id
+        +bool has_return
+        +str date_raw
+    }
+
+    class OrderItem {
+        <<ORM>>
+        +int id PK
+        +int order_id FK
+        +int line_no
+        +int wine_id FK
+        +int wine_index
+        +str wine_name
+        +str mode
+        +int qty
+        +int unit_price
+        +int bottles
+        +int subtotal
+    }
+
+    class Sale {
+        <<ORM>>
+        +int id PK
+        +int wine_id FK
+        +int wine_index
+        +int quantity
+        +int total
+        +int staff_id
+        +int order_id FK
+        +str type
+        +str date_raw
+    }
+
+    class OrderReturn {
+        <<ORM>>
+        +int return_id PK
+        +int order_id FK
+        +str type
+        +str reason
+        +int bottles
+        +int amount
+        +str status
+        +str date_raw
+    }
+
+    class Staff {
+        <<ORM>>
+        +int id PK
+        +str name
+        +str phone
+        +str area
+        +str username UK
+        +str pw_hash
+    }
+
+    class Message {
+        <<ORM>>
+        +int id PK
+        +int customer_id FK
+        +str customer_name
+        +str customer_phone
+        +int staff_id
+        +str staff_name
+        +str staff_area
+        +str content
+        +str reply
+        +str status
+        +str date_raw
+    }
+
+    class IdSeq {
+        <<ORM>>
+        +str seq_name PK
+        +int next_val
+    }
+
+    class FlaskApp {
+        <<app.py 路由层 - 业务逻辑不改>>
+        +home()
+        +detail(index)
+        +order_create()
+        +admin_orders()
+        +admin_assign_do(oid)
+        +admin_return_complete(rid)
+        +delivery_settle(oid)
+    }
+
+    class JsonToMysql {
+        <<Migration Script>>
+        +main(args) int
+        +migrate_wines(session) dict
+        +migrate_staff(session) None
+        +migrate_customers(session) None
+        +migrate_orders(session, idx2id) None
+        +migrate_sales(session, idx2id) None
+        +migrate_returns(session) None
+        +migrate_messages(session) None
+        +reset_sequences(session) None
+        +truncate_all(session) None
+    }
+
+    class VerifyMigration {
+        <<QA Script>>
+        +compare(name, json_rows, db_rows) list
+        +main() int
+    }
+
+    FlaskApp ..> StoreFacade : 唯一数据出入口
+    StoreFacade o-- JsonBackend : STORAGE_MODE=json
+    StoreFacade o-- MysqlBackend : STORAGE_MODE=mysql
+    StoreFacade ..> Config : 读取模式开关
+    MysqlBackend ..> Db : session_scope()
+    MysqlBackend ..> Dto : ORM 行 → 游离 dict
+    MysqlBackend ..> WineIndexMapper : wine_index ↔ wine_id
+    Db ..> Config : DATABASE_URL / 连接池
+    Db ..> IdSeq : next_seq() 行锁分配
+
+    Dto ..> Wine
+    Dto ..> Order
+    Dto ..> Sale
+    Dto ..> Customer
+    Dto ..> Staff
+    Dto ..> OrderReturn
+    Dto ..> Message
+
+    Customer "1" *-- "0..*" CustomerAddress : 嵌套数组关系化
+    Order "1" *-- "1..*" OrderItem : 嵌套数组关系化
+    Customer "1" o-- "0..*" Order : customer_id (FK)
+    Order "1" o-- "0..*" Sale : order_id (FK)
+    Order "1" o-- "0..*" OrderReturn : order_id (FK)
+    Wine "1" o-- "0..*" OrderItem : wine_id (FK)
+    Wine "1" o-- "0..*" Sale : wine_id (FK)
+    Customer "1" o-- "0..*" Message : customer_id (FK)
+    Staff "1" ..> "0..*" Order : staff_id (无 FK, 陷阱 P5)
+    Staff "1" ..> "0..*" Sale : staff_id (无 FK, 陷阱 P5)
+
+    JsonToMysql ..> JsonBackend : 读源数据(复用兼容补全)
+    JsonToMysql ..> Db : 写目标库
+    VerifyMigration ..> StoreFacade : 双模式对拍

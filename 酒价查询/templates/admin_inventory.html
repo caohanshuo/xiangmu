@@ -1,0 +1,303 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'inventory' %}
+{% block title %}库存台账 · 管理后台{% endblock %}
+{% block page_title %}库存台账{% endblock %}
+{% block page_actions %}
+<a class="btn btn-primary btn-sm" href="/admin/stockin">入库</a>
+<a class="btn btn-ghost btn-sm" href="/admin/stockout">出库</a>
+<a class="btn btn-ghost btn-sm" href="/admin/stocktake">盘点</a>
+{% endblock %}
+{% block content %}
+  {# ══════════════ 区块A：库存统计区（当前库存快照） ══════════════ #}
+  <div style="display:flex;justify-content:space-between;align-items:baseline;margin:0 0 12px;gap:8px;flex-wrap:wrap;">
+    <h2 style="font-size:15px;font-weight:600;">库存统计</h2>
+    {# ★ 口径小字必须留着：A 区是快照、C 区是期间量，两者相加就错了 #}
+    <span class="mini">当前库存快照 · 不受下方时间筛选影响</span>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="num">{{ ov.wine_count }}</div>
+      <div class="lbl">在售酒品（款）</div>
+    </div>
+    <div class="stat">
+      <div class="num green">{{ '{:,}'.format(ov.total_bottles) }}</div>
+      <div class="lbl">总库存（瓶）</div>
+    </div>
+    <div class="stat">
+      <div class="num orange">{{ ov.health.out }} / {{ ov.health.warn }}</div>
+      {# ★「安全」= 库存高于安全线；刻意不用「充足」这类主观判语，只陈述事实 #}
+      <div class="lbl">缺货 / 预警 · 安全 {{ ov.health.normal }} 款</div>
+    </div>
+  </div>
+
+  <div class="mini" style="margin:14px 0 8px;font-weight:600;color:var(--text-2);">品类分布</div>
+  {% if ov.category_rows %}
+  <div class="card table-scroll" style="padding:0;margin-bottom:18px;">
+    <table class="table">
+      <thead><tr><th>品类</th><th>款数</th><th>库存瓶数</th><th style="width:42%;">占比</th></tr></thead>
+      <tbody>
+      {% for r in ov.category_rows %}
+        <tr>
+          <td style="font-weight:600;">{{ r.category }}</td>
+          <td class="num">{{ r.wine_count }}</td>
+          {# ★ 瓶数为 0 的品类也保留整行，不因为 0 就让它消失 #}
+          <td class="num">{{ '{:,}'.format(r.bottles) }}</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <div class="rank-bar-track"><div class="rank-bar" style="width:{{ r.pct }}%;"></div></div>
+              <div class="mini" style="width:52px;text-align:right;">{{ r.pct }}%</div>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="mini" style="margin-bottom:18px;">暂无在售酒品</div>
+  {% endif %}
+
+  {# ══════════════ 区块B：在售酒品库存明细（当前库存快照） ══════════════ #}
+  {% set _inv_msg = request.args.get('msg') %}
+  {% set _inv_err = request.args.get('err') %}
+  {% if _inv_msg %}<div class="alert alert-info" style="margin:16px 0 0;">{{ _inv_msg }}</div>{% endif %}
+  {% if _inv_err %}<div class="alert alert-error" style="margin:16px 0 0;">{{ _inv_err }}</div>{% endif %}
+  <div style="display:flex;justify-content:space-between;align-items:center;margin:16px 0 12px;gap:8px;flex-wrap:wrap;">
+    <h2 style="font-size:15px;font-weight:600;">在售酒品库存</h2>
+  </div>
+
+  {# ★ 这张表**全量**列出在售酒品（不只列预警的），紧张的排在最前。
+     ⛔ 表内只有数字 + 颜色，绝不出现「充足 / 正常 / 预警 / 缺货」这类文字判语：
+        红底 = 断货、橙底 = 低于安全线、绿字 = 高于安全线，颜色自己会说话。
+     ★ 色标 r.level 由路由从 stock_status() 映射下发，模板不做任何阈值比较，
+        与上方健康度卡恒等（一处口径，两处展示）。 #}
+  {% if wine_rows %}
+  <div class="card table-scroll" style="padding:0;margin-bottom:18px;">
+    <table class="table">
+      <thead><tr><th>酒品</th><th>香型</th><th>当前库存（瓶）</th><th>安全库存（瓶）</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for r in wine_rows %}
+        <tr{% if r.level == 'out' %} class="row-out"{% elif r.level == 'warn' %} class="row-warn"{% endif %}>
+          <td style="font-weight:600;">{{ r.name }}</td>
+          <td class="mini">{{ r.aroma }}</td>
+          {# 颜色语义：断货=红，低于安全线=橙，正常=默认墨 #}
+          <td class="num" style="{% if r.level == 'out' %}color:var(--red);{% elif r.level == 'warn' %}color:var(--orange);{% endif %} font-weight:600;">{{ r.stock }}</td>
+          <td class="num num-mute">{{ r.safety_stock }}</td>
+          <td>
+            <button type="button" class="btn btn-ghost btn-sm btn-edit-stock"
+                    data-idx="{{ r.idx }}" data-name="{{ r.name }}" data-stock="{{ r.stock }}">改数量</button>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="mini" style="margin-bottom:18px;">暂无在售酒品</div>
+  {% endif %}
+
+  {# ══════════════ 区块C：出入库管理区（本期变动） ══════════════ #}
+  <div style="display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 12px;gap:8px;flex-wrap:wrap;">
+    <h2 style="font-size:15px;font-weight:600;">出入库管理 · {{ period_label }}</h2>
+    <span class="mini">本期变动 · 与上方当前库存口径不同，勿相加</span>
+  </div>
+
+  {# 时间快捷组：切预设会清空手填日期，避免两者打架 #}
+  <div class="tabs" style="flex-wrap:wrap;">
+    {% for l in preset_links %}
+    <a class="{% if l.on %}on{% endif %}" href="{{ l.url }}">{{ l.label }}</a>
+    {% endfor %}
+  </div>
+
+  {# 汇总条：入库 − 出库 + 调整增 − 调整减 == 净变动（肉眼可验） #}
+  <div class="stats">
+    <div class="stat">
+      <div class="num inflow">{{ '+' if inout.in_bottles else '' }}{{ '{:,}'.format(inout.in_bottles) }}</div>
+      <div class="lbl">⬆ 本期入库（瓶）· {{ inout.in_count }} 笔</div>
+    </div>
+    <div class="stat">
+      <div class="num outflow">{{ '{:,}'.format(inout.out_bottles) }}</div>
+      <div class="lbl">⬇ 本期出库（瓶）· {{ inout.out_count }} 笔</div>
+    </div>
+    <div class="stat">
+      <div class="num {% if inout.adj_net > 0 %}net-up{% elif inout.adj_net < 0 %}net-down{% else %}net-zero{% endif %}">{{ '%+d'|format(inout.adj_net) }}</div>
+      <div class="lbl" title="盘盈 +{{ inout.adj_up_bottles }} / 盘亏 -{{ inout.adj_down_bottles }}">⚖ 调整净额（瓶）· {{ inout.adj_count }} 笔</div>
+    </div>
+    <div class="stat">
+      <div class="num {% if inout.net_change > 0 %}net-up{% elif inout.net_change < 0 %}net-down{% else %}net-zero{% endif %}">{{ '%+d'|format(inout.net_change) }}</div>
+      <div class="lbl">Σ 净变动（瓶）· 共 {{ inout.total_count }} 笔</div>
+    </div>
+  </div>
+
+  <div class="card table-scroll" style="padding:0;margin-top:12px;">
+    <table class="table">
+      <thead><tr><th>归类</th><th>变动类型</th><th>笔数</th><th>瓶数</th></tr></thead>
+      <tbody>
+      {% for g in inout.groups %}
+        {% for r in g.rows %}
+        <tr>
+          {% if loop.first %}
+          <td rowspan="{{ g.rows|length }}" style="font-weight:600;white-space:nowrap;vertical-align:middle;">{{ g.icon }} {{ g.label }}</td>
+          {% endif %}
+          {# ★ 7 种类型恒全部出现，本期无记录显示 0，不隐藏 #}
+          <td>{{ r.label }}{% if g.key == 'adj' %} <span class="mini">（增/减）</span>{% endif %}</td>
+          {% if g.key == 'adj' %}
+          {# 调整类双向：盘盈盘亏性质不同，同行并列，绝不合并成一个 abs 值 #}
+          <td class="num">{{ r.up_count }} / {{ r.down_count }}</td>
+          <td class="num"><span class="{% if r.up_bottles %}num-pos{% else %}num-mute{% endif %}">+{{ r.up_bottles }}</span> <span class="num-mute">/</span> <span class="{% if r.down_bottles %}num-down{% else %}num-mute{% endif %}">-{{ r.down_bottles }}</span></td>
+          {% elif g.key == 'out' %}
+          <td class="num">{{ r.count }}</td>
+          {# ★ 出库类：类型名已含「出库」，故展示正数（绝对值），不重复负号以免误导 #}
+          <td class="num"><span class="{% if r.down_bottles %}num-out{% else %}num-mute{% endif %}">{{ r.down_bottles }}</span></td>
+          {% else %}
+          <td class="num">{{ r.count }}</td>
+          <td class="num"><span class="{% if r.up_bottles %}num-pos{% else %}num-mute{% endif %}">{{ '+' if r.up_bottles else '' }}{{ r.up_bottles }}</span></td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {# 分类筛选：与下方「变动类型」筛选是 AND 叠加，交集为空就是空 #}
+  <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;">
+    <span class="mini">分类筛选</span>
+    <div class="tabs" style="margin-bottom:0;flex-wrap:wrap;">
+      {% for l in mode_links %}
+      <a class="{% if l.on %}on{% endif %}" href="{{ l.url }}">{{ l.icon }}{{ l.label }}</a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {# ══════════════ 区块D：变动流水明细 ══════════════ #}
+  <h2 style="font-size:15px;font-weight:600;margin:22px 0 12px;">变动流水</h2>
+
+  <form method="get" class="card" style="margin-bottom:14px;">
+    {# ⚠️ 必须把 mode / preset 带上：否则选了「入库类」再点筛选，分类会被表单静默冲掉 #}
+    <input type="hidden" name="mode" value="{{ f_mode }}">
+    <input type="hidden" name="preset" value="{{ f_preset }}">
+    <div class="filters">
+      <div class="field">
+        <label>酒品</label>
+        <select name="wine_index">
+          <option value="">全部酒品</option>
+          {# ★ value 用真实下标 opt.idx；下拉已过滤掉下架酒品，序号会错位 #}
+          {% for opt in wine_opts %}
+          <option value="{{ opt.idx }}" {% if f_wine_index is not none and f_wine_index == opt.idx %}selected{% endif %}>{{ opt.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label>变动类型</label>
+        <select name="change_type">
+          <option value="">全部类型</option>
+          {% for ct in change_types %}
+          <option value="{{ ct }}" {% if f_change_type == ct %}selected{% endif %}>{{ labels.get(ct, ct) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field"><label>起始日</label><input type="date" name="date_from" value="{{ f_date_from }}"></div>
+      <div class="field"><label>结束日</label><input type="date" name="date_to" value="{{ f_date_to }}"></div>
+      <div class="acts">
+        <button class="btn btn-primary btn-sm" type="submit">筛选</button>
+        <a class="btn btn-ghost btn-sm" href="/admin/inventory">重置</a>
+      </div>
+    </div>
+  </form>
+
+  {# 条数与区块C 汇总同源；⛔ 未截断时不再显示「最多显示 300 条」那种误导文案 #}
+  <div class="mini" style="margin-bottom:10px;">共 <b>{{ total_count }}</b> 条，当前展示 <b>{{ shown_count }}</b> 条</div>
+  {% if truncated %}
+  <div class="note-pending">
+    ⚠️ 已截断：仅展示最近 {{ detail_limit }} 条，还有 <b>{{ total_count - shown_count }}</b> 条未显示。
+    请缩小筛选范围（时间 / 酒品 / 类型）。上方汇总仍按全部 {{ total_count }} 条计算，未被截断。
+  </div>
+  {% endif %}
+
+  {% if logs %}
+  <div class="card table-scroll" style="padding:0;">
+    <table class="table">
+      <thead><tr><th>时间</th><th>酒品</th><th>类型</th><th>变动</th><th>变动后</th><th>操作人</th><th>备注</th></tr></thead>
+      <tbody>
+      {% for l in logs %}
+        <tr>
+          <td class="num" style="white-space:nowrap;">{{ l.date }}</td>
+          <td>{{ l.wine_name }}</td>
+          {# 中文名后按归类追加方向图标；映射由路由下发，模板不复写第二份 #}
+          <td><span class="mini-strong">{{ labels.get(l.change_type, l.change_type) }}</span>
+            <span class="mini">{{ dir_icons.get(type_dir.get(l.change_type), '') }}</span></td>
+          {# qty_change 恒等于 stock_after - stock_before，由 store 层保证（K4） #}
+          {# ★ 出库类类型名已含「出库」方向，展示绝对值正数（num-out 品牌色），不重复负号 #}
+          {% if type_dir.get(l.change_type) == 'out' %}
+          <td class="{% if l.qty_change != 0 %}num-out{% else %}num-mute{% endif %}">{{ l.qty_change|abs }}</td>
+          {% else %}
+          <td class="{% if l.qty_change > 0 %}num-pos{% elif l.qty_change < 0 %}num-neg{% else %}num-mute{% endif %}">
+            {{ '%+d'|format(l.qty_change) }}
+          </td>
+          {% endif %}
+          <td class="num">{{ l.stock_before }} → <b>{{ l.stock_after }}</b></td>
+          {# ★ 订单出库无具体经办人，操作人统一显示「商城自助下单」（历史脏数据也一并覆盖） #}
+          <td class="mini">{% if l.change_type == 'order_out' %}商城自助下单{% else %}{{ l.operator_name or '—' }}{% endif %}</td>
+          <td class="mini" style="white-space:normal;">
+            {{ l.reason or '—' }}
+            {% if l.unit_cost is not none %}<div class="mini">进价 ¥{{ l.unit_cost }}/瓶</div>{% endif %}
+            {% if l.order_id %}<div class="mini">订单 #{{ l.order_id }}</div>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><div class="ico">📭</div><div class="txt">没有符合条件的库存流水</div></div>
+  {% endif %}
+
+{# ══════════════ 库存编辑弹窗（老板直接改某酒品库存数量） ══════════════ #}
+<div id="editStockModal" style="display:none;position:fixed;left:0;right:0;top:0;bottom:0;z-index:120;background:rgba(0,0,0,.4);align-items:center;justify-content:center;padding:18px;">
+  <div style="background:var(--surface);border:1px solid var(--line-2);border-radius:var(--radius-lg);width:380px;max-width:100%;padding:22px;box-shadow:var(--shadow-lg);">
+    <h3 style="margin:0 0 4px;font-size:17px;font-weight:700;color:var(--ink);">编辑库存数量</h3>
+    <div class="mini" style="margin-bottom:16px;">酒品：<b id="es-wine-name" style="color:var(--text-2);"></b></div>
+    <form method="post" action="/admin/set_stock">
+      <input type="hidden" name="wine_index" id="es-idx">
+      <div class="field">
+        <label>当前库存（瓶）</label>
+        <input type="text" id="es-cur" readonly style="background:var(--surface-2);color:var(--text-3);">
+      </div>
+      <div class="field">
+        <label>目标库存（瓶）<span style="color:var(--red);">*</span></label>
+        <input type="number" name="new_stock" id="es-new" min="0" step="1" required placeholder="填写要改成多少瓶">
+      </div>
+      <div class="field">
+        <label>原因 / 备注</label>
+        <input type="text" name="reason" placeholder="如：盘盈、报损、调拨…">
+      </div>
+      <div style="display:flex;gap:10px;margin-top:6px;">
+        <button type="submit" class="btn btn-primary" style="flex:1;">保存</button>
+        <button type="button" class="btn btn-ghost" onclick="closeEditStock()">取消</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+  function openEditStock(btn){
+    document.getElementById('es-idx').value = btn.dataset.idx;
+    document.getElementById('es-wine-name').textContent = btn.dataset.name;
+    document.getElementById('es-cur').value = btn.dataset.stock;
+    document.getElementById('es-new').value = btn.dataset.stock;
+    var m = document.getElementById('editStockModal');
+    m.style.display = 'flex';
+    document.getElementById('es-new').focus();
+  }
+  function closeEditStock(){
+    document.getElementById('editStockModal').style.display = 'none';
+  }
+  document.addEventListener('click', function(e){
+    var m = document.getElementById('editStockModal');
+    if(m.style.display === 'flex' && e.target === m){ closeEditStock(); }
+  });
+  var btns = document.querySelectorAll('.btn-edit-stock');
+  for(var i=0;i<btns.length;i++){ btns[i].addEventListener('click', function(){ openEditStock(this); }); }
+</script>
+{% endblock %}

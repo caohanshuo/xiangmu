@@ -1,0 +1,205 @@
+%% ============================================================
+%% 图 1：应用启动 + 存储模式路由（STORAGE_MODE 开关）
+%% ============================================================
+sequenceDiagram
+    autonumber
+    participant OS as 环境变量/.env
+    participant App as app.py
+    participant Cfg as config.py
+    participant St as store/__init__.py
+    participant Db as db.py
+    participant My as mysql_backend
+    participant Js as json_backend
+    participant DB as MySQL/MariaDB
+
+    App->>Cfg: import config
+    Cfg->>OS: os.environ.get("STORAGE_MODE","json")
+    OS-->>Cfg: "mysql"
+    Cfg->>OS: DB_HOST/PORT/USER/PASSWORD/DB_NAME 或 DATABASE_URL
+    Cfg-->>App: STORAGE_MODE / DATABASE_URL
+
+    App->>St: import store
+    St->>Cfg: 读 STORAGE_MODE
+    alt STORAGE_MODE == "mysql"
+        St->>Db: get_engine()
+        Db->>DB: create_engine(pool_pre_ping, pool_recycle=3600, READ COMMITTED)
+        Db->>DB: SELECT 1  (ping 健康检查)
+        alt 连接失败 且 STORAGE_FALLBACK=1
+            Db-->>St: 抛出 OperationalError
+            St->>Js: 降级绑定 JSON 后端 + 打印告警
+        else 连接失败 且 STORAGE_FALLBACK=0
+            St-->>App: 启动失败并 fail-fast（生产默认）
+        else 连接成功
+            St->>My: _backend = mysql_backend
+        end
+    else STORAGE_MODE == "json"
+        St->>Js: _backend = json_backend
+    end
+
+    App->>St: ensure_seed()
+    St->>My: ensure_seed()
+    My->>DB: SELECT COUNT(*) FROM wines
+    alt 表为空
+        My->>DB: 插入 6 支示例酒（复刻 init_data 的字面量）
+        My->>DB: 插入 李师傅/王师傅（复刻 init_staff，含 pw_hash）
+        My->>DB: 更新 id_seq
+    end
+    Note over App,DB: 5000 与 5001 两个进程各自建连接池，共享同一份 DB 数据
+
+
+%% ============================================================
+%% 图 2：下单主链路 order_create —— 阶段一（兼容门面）vs 阶段二（细粒度事务）
+%% ============================================================
+sequenceDiagram
+    autonumber
+    participant U as 买家浏览器
+    participant App as app.py::order_create
+    participant St as store
+    participant My as mysql_backend
+    participant DB as MySQL
+
+    U->>App: POST /order/create (items JSON, 收货信息)
+    App->>App: session.get("customer_id") 校验，未登录 401
+
+    rect rgb(240,248,255)
+    Note over App,DB: 阶段一（T05 前半）：兼容门面，app.py 业务逻辑 0 改动
+    App->>St: load_data()
+    St->>My: load_data()
+    My->>DB: SELECT * FROM wines ORDER BY sort_index ASC
+    DB-->>My: rows
+    My->>My: dto.wine_to_dict() × N（游离 dict）
+    My-->>App: list[dict]（下标 == wine_index）
+    App->>App: 服务端重算价格/校验库存/校验下架（原逻辑不动）
+    App->>St: load_orders() → max(order_id)+1
+    App->>St: save_orders(全量列表)
+    App->>St: load_sales() / save_sales(全量列表)
+    App->>St: save_data(全量酒品列表)
+    end
+
+    rect rgb(255,248,240)
+    Note over App,DB: 阶段二（T05 后半）：细粒度事务 API，真正解决并发
+    App->>St: create_order(customer_id, form, raw_items)
+    St->>My: create_order(...)
+    My->>DB: BEGIN
+    My->>DB: SELECT id,sort_index,name,price,box_price,box_qty,stock,deleted<br/>FROM wines WHERE sort_index IN (...) FOR UPDATE
+    Note right of DB: 行锁：并发下单串行化，库存不会被超卖
+    My->>My: 重算 unit_price / bottles / subtotal（与原逻辑逐行等价）
+    alt 库存不足 / 已下架 / 不支持整箱
+        My->>DB: ROLLBACK
+        My-->>App: 抛 BizError(msg)
+        App-->>U: 400 + 原文案（"【X】库存不足，仅剩 N 瓶"）
+    else 校验通过
+        My->>DB: SELECT next_val FROM id_seq WHERE seq_name='order_id' FOR UPDATE
+        My->>DB: UPDATE id_seq SET next_val = next_val+1
+        My->>DB: INSERT INTO orders (...)
+        My->>DB: INSERT INTO order_items (...) × N  [wine_id 由 index_to_id 换算]
+        My->>DB: INSERT INTO sales (...) × N        [order_id 回填]
+        My->>DB: UPDATE wines SET stock = GREATEST(0, stock - :n) WHERE id = :wid  × N
+        My->>DB: COMMIT
+        My-->>App: order_id
+    end
+    end
+
+    App-->>U: 渲染 order_done.html（items/total/bottles/customer/remark）
+
+
+%% ============================================================
+%% 图 3：退货完成 complete_return —— 幂等闸门 + 多表原子
+%% ============================================================
+sequenceDiagram
+    autonumber
+    participant B as 老板浏览器
+    participant App as app.py::admin_return_complete
+    participant St as store
+    participant My as mysql_backend
+    participant DB as MySQL
+
+    B->>App: GET /admin/return/<rid>/complete
+    App->>St: complete_return(rid)
+    St->>My: complete_return(rid)
+    My->>DB: BEGIN
+
+    My->>DB: UPDATE order_returns SET status='已完成'<br/>WHERE return_id=:rid AND status<>'已完成'
+    Note right of DB: ★ 用 rowcount 做幂等闸门<br/>对应 QA 断言「重复完成同一退货单不会重复冲减营收」
+    alt rowcount == 0
+        My->>DB: ROLLBACK
+        My-->>App: False（已完成过 / 不存在）
+        App-->>B: redirect /admin/returns
+    else rowcount == 1
+        My->>DB: SELECT `type`, order_id FROM order_returns WHERE return_id=:rid
+        alt type == '换货'
+            Note over My,DB: 换货：库存不变、营收不冲减、订单状态不改
+            My->>DB: COMMIT
+        else type == '退货'
+            My->>DB: SELECT * FROM order_items WHERE order_id=:oid ORDER BY line_no
+            My->>DB: SELECT id FROM wines WHERE id IN (...) FOR UPDATE
+            My->>DB: UPDATE wines SET stock = stock + :bottles WHERE id=:wid  × N
+            My->>DB: UPDATE orders SET status='已退货' WHERE order_id=:oid
+            My->>DB: INSERT INTO sales (wine_id, wine_index, quantity, total,<br/>staff_id, order_id, `type`) VALUES (..., -bottles, -subtotal, ..., '退货冲减') × N
+            My->>DB: COMMIT
+        end
+        My-->>App: True
+        App-->>B: redirect /admin/returns
+    end
+
+
+%% ============================================================
+%% 图 4：分配 / 改派业务员 assign_order —— 跨表一致性
+%% ============================================================
+sequenceDiagram
+    autonumber
+    participant B as 老板
+    participant App as app.py::admin_assign_do
+    participant My as mysql_backend
+    participant DB as MySQL
+
+    B->>App: GET /admin/assign/<oid>?sid=2
+    App->>My: assign_order(oid, sid)
+    My->>DB: BEGIN
+    My->>DB: UPDATE orders SET staff_id=:sid WHERE order_id=:oid
+    My->>DB: UPDATE sales SET staff_id=:sid WHERE order_id=:oid
+    Note right of DB: 全量覆盖 → 天然幂等；改派不会两人都计业绩<br/>对应 QA 断言「改派后业绩转移给王师傅（不重复计）」
+    My->>DB: COMMIT
+    App-->>B: redirect /admin/orders?t=pending
+
+
+%% ============================================================
+%% 图 5：数据迁移 json_to_mysql.py —— wine_index → wine_id 回填 + 幂等
+%% ============================================================
+sequenceDiagram
+    autonumber
+    participant Dev as 工程师
+    participant Mig as json_to_mysql.py
+    participant Js as json_backend
+    participant DB as MySQL
+    participant Ver as verify_migration.py
+
+    Dev->>Mig: python json_to_mysql.py --dry-run
+    Mig->>Js: load_data/orders/sales/customers/staff/returns/messages
+    Note right of Js: ★ 复用 json_backend 的 _normalize_orders()<br/>历史兼容补全逻辑只写一份
+    Mig->>Mig: 清洗：类型规整 / 缺失键补默认 / 日期解析 / 脏数据统计
+    Mig-->>Dev: 打印每表条数 + 告警清单（不写库）
+
+    Dev->>Mig: python json_to_mysql.py --commit
+    Mig->>DB: BEGIN
+    Mig->>DB: SET FOREIGN_KEY_CHECKS=0
+    Mig->>DB: TRUNCATE 9 张表（幂等：可反复重跑）
+    Mig->>DB: INSERT INTO wines (sort_index=数组下标, ...) 按顺序
+    Mig->>Mig: 构建 idx2id = {sort_index: wines.id}
+    Mig->>DB: INSERT INTO staff
+    Mig->>DB: INSERT INTO customers + customer_addresses(local_id=原 addresses[].id, sort_no=数组序)
+    Mig->>DB: INSERT INTO orders
+    Mig->>DB: INSERT INTO order_items (wine_id = idx2id[wine_index], line_no=数组序)
+    Mig->>DB: INSERT INTO sales (wine_id = idx2id[wine_index])
+    Mig->>DB: INSERT INTO order_returns
+    Mig->>DB: INSERT INTO messages
+    Mig->>DB: UPDATE id_seq SET next_val = MAX(各表业务id)+1
+    Mig->>DB: SET FOREIGN_KEY_CHECKS=1
+    Mig->>DB: COMMIT
+    Mig->>Dev: 归档源文件到 _migrated_YYYYMMDD_HHMM/
+
+    Dev->>Ver: python verify_migration.py
+    Ver->>Js: 7 类 JSON 原文
+    Ver->>DB: STORAGE_MODE=mysql 下 load_* 的 DTO
+    Ver->>Ver: 逐条逐键深度 diff（忽略 img 的存在性特例）
+    Ver-->>Dev: PASS / 差异明细表

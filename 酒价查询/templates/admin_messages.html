@@ -1,0 +1,48 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'messages' %}
+{% block title %}客户留言 · 管理后台{% endblock %}
+{% block page_title %}客户留言{% endblock %}
+{% block content %}
+  {% set completed = messages|selectattr('status', 'equalto', '已回复')|list|length %}
+  <div class="message-toolbar">
+    <div><strong>{{ pending }}</strong> 条待回复{% if completed %}<span> · {{ completed }} 条已完成</span>{% endif %}</div>
+    {% if completed %}
+    <form method="post" action="/admin/messages/clear-completed" onsubmit="return confirm('确定清理全部已回复留言吗？待回复留言会保留。')">
+      <button class="btn btn-ghost btn-sm" type="submit">清理已完成（{{ completed }}）</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if request.args.get('notice') == 'deleted' %}<div class="alert alert-success">留言已删除</div>{% endif %}
+  {% if request.args.get('notice') == 'cleared' %}<div class="alert alert-success">已清理 {{ request.args.get('count', 0) }} 条完成留言</div>{% endif %}
+  {% if not messages %}
+  <div class="empty" style="margin-top:60px;"><div class="ico"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/></svg></div><div class="txt">暂无客户留言</div></div>
+  {% else %}
+  <div style="margin-top:14px;">
+    {% for m in messages %}
+    <div class="deliver-card">
+      <div class="d-row">
+        <span class="deliver-name">{{ m.customer_name }} <span style="font-size:12px;color:var(--text-3);font-weight:400;"> {{ m.customer_phone }}</span></span>
+        <span class="badge {% if m.status=='已回复' %}badge-done{% else %}badge-pending{% endif %}">{{ m.status }}</span>
+      </div>
+      <div style="font-size:12px;color:var(--text-3);margin-top:4px;">片区：{{ m.staff_area or '待补充' }}（{{ m.staff_name or '客服中心' }}） · {{ m.date }}</div>
+      <div style="font-size:14px;margin-top:8px;">{{ m.content }}</div>
+
+      {% if m.reply %}
+      <div style="font-size:14px;margin-top:8px;padding:10px 12px;background:var(--green-soft);border-radius:10px;color:var(--green);"><b>已回复：</b>{{ m.reply }}</div>
+      {% else %}
+      <form method="post" action="/admin/messages" class="card" style="margin-top:10px;">
+        <input type="hidden" name="mid" value="{{ m.id }}">
+        <div class="field"><textarea name="reply" placeholder="回复 {{ m.customer_name }} …" required></textarea></div>
+        <button class="btn btn-primary btn-sm" type="submit">发送回复</button>
+      </form>
+      {% endif %}
+      <div class="message-actions">
+        <form method="post" action="/admin/message/{{ m.id }}/delete" onsubmit="return confirm('确定删除这条留言吗？删除后无法恢复。')">
+          <button class="btn btn-danger-outline btn-sm" type="submit">删除留言</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+{% endblock %}

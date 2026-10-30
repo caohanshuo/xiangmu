@@ -1,0 +1,13 @@
+[Unit]
+Description=Backup Wine Shop SQLite database
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/wine
+EnvironmentFile=/home/ubuntu/wine/.env
+ExecStart=/usr/local/sbin/wine-backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

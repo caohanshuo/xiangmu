@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}{{ w.name }}{% endblock %}
+{% block body %}
+<div class="page detail-page pb-nav">
+  <div class="detail-topbar"><a class="back" href="/">‹ 返回全部酒品</a><div class="detail-shortcuts"><a href="/cart">购物车</a><a href="/customer">账户与订单</a></div></div>
+  <div class="detail-layout">
+  <main class="detail-main">
+  <div class="detail-hero">
+    {% if w.img and w.img.startswith('http') %}
+      <img src="{{ w.img }}" style="width:78px;height:168px;object-fit:cover;border-radius:10px;">
+    {% else %}
+      <div class="product-packshot product-packshot-lg" aria-hidden="true"><svg class="bottle"><use href="#ic-bottle"/></svg><span>{{ w.name[:2] }}</span></div>
+    {% endif %}
+  </div>
+
+  <div class="card" style="margin-bottom:14px;">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+      <div><div class="wine-meta">香型</div><div style="font-weight:600;">{{ w.aroma }}</div></div>
+      <div><div class="wine-meta">酒精度</div><div style="font-weight:600;">{{ w.abv }}</div></div>
+      <div><div class="wine-meta">产地</div><div style="font-weight:600;">{{ w.origin }}</div></div>
+      <div><div class="wine-meta">净含量</div><div style="font-weight:600;">{{ w.volume }}</div></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px;">
+    <div style="font-weight:600;margin-bottom:8px;font-size:15px;">商品介绍</div>
+    <p style="font-size:14px;color:var(--text-2);line-height:1.7;">{{ w.desc }}</p>
+  </div>
+  </main>
+
+  <aside class="purchase-panel">
+    <div class="purchase-kicker">现货直发 · 货到付款</div>
+    <h1 class="purchase-title">{{ w.name }}</h1>
+    <div class="d-price">¥{{ w.price }} <span class="unit">/ 瓶</span></div>
+    {% if w.get('box_price') and w.get('box_qty') %}<div class="d-box">整箱 {{ w.box_qty }} 瓶 <b>¥{{ w.box_price }}</b></div>{% endif %}
+    <div class="purchase-assurance"><span>✓ 正品保障</span><span>✓ 同城配送</span><span>✓ 收货付款</span></div>
+
+  {% if w.stock <= 0 %}
+  <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+    <span class="badge badge-out">暂时缺货</span>
+  </div>
+  {% endif %}
+
+  {% if w.stock > 0 %}
+  <div class="purchase-options">
+    {% if w.get('box_price') and w.get('box_qty') %}
+    <div class="field">
+      <label>购买方式</label>
+      <div class="seg" id="modeSeg">
+        <button type="button" class="seg-btn on" data-mode="瓶">整瓶<br><span style="font-size:12px;font-weight:400;">¥{{ w.price }}/瓶</span></button>
+        <button type="button" class="seg-btn" data-mode="箱">整箱<br><span style="font-size:12px;font-weight:400;">¥{{ w.box_price }}/箱</span></button>
+      </div>
+    </div>
+    {% endif %}
+    <div class="field" style="margin-bottom:0;">
+      <label>数量</label>
+      <div class="qty-row">
+        <button type="button" class="qty-big" onclick="chgQty(-1)">−</button>
+        <span class="qty-val" id="qtyVal">1</span>
+        <button type="button" class="qty-big" onclick="chgQty(1)">＋</button>
+        <span class="wine-meta" style="margin-left:10px;" id="qtyHint"></span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:10px;">
+    <button class="btn btn-ghost" style="flex:1;" onclick="addCart(false)">加入购物车</button>
+    <button class="btn btn-primary" style="flex:1;" onclick="addCart(true)">立即购买</button>
+  </div>
+  {% else %}
+    <button class="btn btn-ghost btn-block" disabled>暂时缺货</button>
+  {% endif %}
+  </aside>
+  </div>
+</div>
+
+<div class="bottom-nav">
+  <a href="/"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>首页</a>
+  <a href="/cart" style="position:relative;"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 4h2l2.4 12.2a2 2 0 0 0 2 1.8h8.6a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>购物车<span class="cart-badge" id="cartBadge" style="display:none;"></span></a>
+  <a class="active" href="/customer"><svg class="ico ico-stroke" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>我的</a>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<button class="ai-fab" id="aiFab" aria-label="AI 助手">酒</button>
+<div class="ai-panel" id="aiPanel">
+  <div class="ai-head"><span>酒类销售助手</span><span class="close" onclick="toggleAI()">×</span></div>
+  <div class="ai-body" id="aiBody">
+    <div class="ai-msg bot">您好，想了解哪款酒？价格、香型、产地都可以问我～</div>
+  </div>
+  <div class="ai-foot">
+    <input id="aiInput" placeholder="输入您的问题…" onkeydown="if(event.key==='Enter')sendAI()">
+    <button class="btn btn-primary btn-sm" onclick="sendAI()">发送</button>
+  </div>
+</div>
+
+<style>
+.cart-badge{position:absolute;top:2px;right:calc(50% - 22px);background:var(--red);color:#fff;font-size:10px;min-width:16px;height:16px;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+.toast{position:fixed;left:50%;top:20%;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#fff;padding:10px 20px;border-radius:10px;font-size:14px;z-index:200;display:none;}
+</style>
+
+<script>
+var W = {{ w|tojson }};
+var IDX = {{ idx }};
+var mode = '瓶';
+var qty = 1;
+function perBottle(){ return mode==='箱' ? (W.box_qty||1) : 1; }
+function refreshHint(){
+  document.getElementById('qtyVal').textContent = qty;
+  var need = perBottle()*qty;
+  document.getElementById('qtyHint').textContent = '共 '+need+' 瓶 · 库存 '+W.stock;
+}
+document.querySelectorAll('.seg-btn').forEach(function(b){
+  b.addEventListener('click', function(){
+    document.querySelectorAll('.seg-btn').forEach(function(x){x.classList.remove('on');});
+    b.classList.add('on'); mode = b.getAttribute('data-mode');
+    if(perBottle()*qty > W.stock){ qty = 1; }
+    refreshHint();
+  });
+});
+function chgQty(d){
+  var nq = qty + d;
+  if(nq < 1) return;
+  if(perBottle()*nq > W.stock){ showToast('库存不足'); return; }
+  qty = nq; refreshHint();
+}
+function getCart(){ try{ return JSON.parse(localStorage.getItem('wine_cart')||'[]'); }catch(e){ return []; } }
+function saveCart(c){ localStorage.setItem('wine_cart', JSON.stringify(c)); }
+function addCart(go){
+  var cart = getCart();
+  var exist = null;
+  cart.forEach(function(it){ if(it.index===IDX && it.mode===mode) exist = it; });
+  if(exist){ exist.qty += qty; } else { cart.push({index:IDX, mode:mode, qty:qty}); }
+  saveCart(cart);
+  if(go){ window.location.href = '/cart'; }
+  else { showToast('已加入购物车'); }
+}
+function showToast(t){
+  var el = document.getElementById('toast');
+  el.textContent = t; el.style.display='block';
+  setTimeout(function(){ el.style.display='none'; }, 1500);
+}
+function updateBadge(){
+  var n = 0;
+  try{ JSON.parse(localStorage.getItem('wine_cart')||'[]').forEach(function(i){n+=i.qty;}); }catch(e){}
+  var b = document.getElementById('cartBadge');
+  if(b){ if(n>0){ b.style.display='flex'; b.textContent=n>99?'99+':n; } else { b.style.display='none'; } }
+}
+function toggleAI(){ document.getElementById('aiPanel').classList.toggle('open'); }
+function sendAI(){
+  var inp=document.getElementById('aiInput'),q=inp.value.trim(); if(!q)return;
+  var body=document.getElementById('aiBody');
+  body.innerHTML+='<div class="ai-msg me">'+q.replace(/</g,'&lt;')+'</div>'; inp.value=''; body.scrollTop=body.scrollHeight;
+  fetch('/ask', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'q='+encodeURIComponent(q)})
+    .then(r=>r.text()).then(t=>{ body.innerHTML+='<div class="ai-msg bot">'+t.replace(/</g,'&lt;')+'</div>'; body.scrollTop=body.scrollHeight; });
+}
+refreshHint(); updateBadge();
+</script>
+{% endblock %}

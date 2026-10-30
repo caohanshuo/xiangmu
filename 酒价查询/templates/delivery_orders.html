@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block body_class %}admin{% endblock %}
+{% block title %}配送任务 · 业务员端{% endblock %}
+{% block body %}
+<div class="page-narrow pb-nav">
+  <div class="topbar" style="background:var(--green);color:#fff;border-bottom:none;">
+    <div class="brand"><div class="logo" style="background:rgba(255,255,255,.2);"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg></div><div><div class="title" style="color:#fff;">{% if me %}{{ me.name }}的订单{% else %}配送任务{% endif %}</div><div class="sub" style="color:rgba(255,255,255,.8);">{% if me %}{{ me.area }} · 货到付款{% else %}业务员配送端{% endif %}</div></div>
+    <a href="/logout" style="color:rgba(255,255,255,.9);font-size:13px;font-weight:600;">退出</a>
+  </div>
+
+  <div class="tabs" style="margin:16px 0;">
+    <a class="{% if tab=='pending' or not tab %}on{% else %}{% endif %}" href="?t=pending" style="flex:1;text-align:center;">待配送</a>
+    <a class="{% if tab=='done' %}on{% else %}{% endif %}" href="?t=done" style="flex:1;text-align:center;">已完成</a>
+    <a href="/delivery/sell" style="flex:1;text-align:center;">登记销售</a>
+    <a href="/sale/drafts" style="flex:1;text-align:center;">待确认</a>
+  </div>
+
+  {% if tab == 'done' %}
+    <h2 style="font-size:14px;font-weight:600;margin:4px 0 10px;">已送达（{{ orders|length }} 单）</h2>
+    {% for o in orders %}
+    <div class="deliver-card done">
+      {% for it in o["items"] %}
+      <div class="d-row"><span class="deliver-name">{{ it.wine_name }}</span><span class="deliver-qty">{{ it.mode }}×{{ it.qty }}</span></div>
+      {% endfor %}
+      <div class="d-row"><span class="d-label">合计</span><span class="d-value" style="color:var(--red);">¥{{ o.total }}</span></div>
+      <hr class="divider">
+      <div class="d-row"><span class="d-label">收货人</span><span class="d-value">{{ o.customer }}</span></div>
+      <div class="d-row"><span class="d-label">电话</span><a class="phone" href="tel:{{ o.phone }}" style="color:var(--green);font-weight:700;">{{ o.phone }}</a></div>
+      <div class="d-row"><span class="d-label">地址</span><span class="d-value" style="font-size:12px;max-width:200px;text-align:right;">{% if o.district %}{{ o.district }} {% endif %}{{ o.address }}</span></div>
+      {% if o.remark %}<div class="d-row"><span class="d-label">备注</span><span class="d-value" style="font-size:12px;color:var(--orange);">{{ o.remark }}</span></div>{% endif %}
+      <div class="d-row"><span class="d-label">{{ o.date }}</span><span class="badge badge-done"> 已送达</span></div>
+      <div class="d-row" style="margin-top:8px;">
+        <span class="d-label">货款</span>
+        {% if o.pay_status == '已结清' %}
+          <span class="badge badge-done">已结清 ¥{{ o.total }}</span>
+        {% else %}
+          <form method="post" action="/delivery/order/{{ o.order_id }}/settle" style="display:inline;" onsubmit="return confirm('确认已收到 ¥{{ o.total }} 货款？')"><button class="btn btn-gold btn-sm" type="submit">确认结清 ¥{{ o.total }}</button></form>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}<div class="empty"><div class="txt">暂无已完成订单</div></div>{% endfor %}
+
+  {% else %}
+    <h2 style="font-size:14px;font-weight:600;margin:4px 0 10px;">待配送（{{ orders|length }} 单）</h2>
+    <div class="workflow-note delivery-flow"><span>接单</span><i>→</i><span>开始配送</span><i>→</i><span>确认送达</span><i>→</i><span>收款结清</span></div>
+    {% for o in orders %}
+    <div class="deliver-card">
+      {% for it in o["items"] %}
+      <div class="d-row"><span class="deliver-name">{{ it.wine_name }}</span><span class="deliver-qty">{{ it.mode }}×{{ it.qty }}</span></div>
+      {% endfor %}
+      <div class="d-row"><span class="d-label">合计</span><span class="d-value" style="color:var(--red);">¥{{ o.total }}</span></div>
+      <hr class="divider">
+      <div class="d-row"><span class="d-label">收货人</span><span class="d-value">{{ o.customer }}</span></div>
+      <div class="d-row"><span class="d-label">电话</span><a class="phone" href="tel:{{ o.phone }}">{{ o.phone }}</a></div>
+      <div style="font-size:12px;color:var(--text-3);margin:6px 0 2px;">地址</div>
+      <div style="font-size:14px;color:var(--text);"><span style="color:var(--green);font-weight:700;">{% if o.district %}{{ o.district }}{% endif %}</span> {{ o.address }}</div>
+      {% if o.remark %}<div style="font-size:13px;color:var(--orange);margin-top:6px;"> 备注：{{ o.remark }}</div>{% endif %}
+      <div class="d-row" style="margin-top:8px;"><span class="d-label">{{ o.date }}</span><span class="badge badge-pending">{{ o.status }} · 货到付款 ¥{{ o.total }}</span></div>
+      {% if o.status == '待处理' %}
+      <form method="post" action="/delivery/order/{{ o.order_id }}/status"><input type="hidden" name="status" value="已接单"><button class="btn btn-gold btn-block" style="margin-top:10px;" type="submit">接单</button></form>
+      {% elif o.status == '已接单' %}
+      <form method="post" action="/delivery/order/{{ o.order_id }}/status"><input type="hidden" name="status" value="配送中"><button class="btn btn-gold btn-block" style="margin-top:10px;" type="submit">开始配送</button></form>
+      {% elif o.status == '配送中' %}
+      <form method="post" action="/delivery/order/{{ o.order_id }}/done" onsubmit="return confirm('确认已送达？')"><button class="btn btn-success btn-block" style="margin-top:10px;" type="submit">确认送达</button></form>
+      {% endif %}
+    </div>
+    {% else %}<div class="empty"><div class="ico"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4V7z"/><path d="M3 7l9 4 9-4"/><path d="M12 11v10"/></svg></div><div class="txt">暂无待配送订单</div></div>{% endfor %}
+  {% endif %}
+</div>
+{% endblock %}

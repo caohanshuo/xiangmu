@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}登记确认 · 双端确认{% endblock %}
+{% block body %}
+<div class="page-narrow pb-nav">
+  <div class="topbar">
+    <div class="brand"><div class="logo"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M7 3h10l-1 6a4 4 0 0 1-8 0L7 3z"/><path d="M12 13v5"/><path d="M8.5 21h7"/></svg></div><div><div class="title">线下登记确认</div><div class="sub">酒行通 · 双端确认</div></div></div>
+    <a href="{{ back }}" style="color:var(--text-3);font-size:13px;font-weight:600;"> 关闭</a>
+  </div>
+
+  {% if notice %}<div style="background:var(--green, #16a34a);color:#fff;padding:10px 14px;border-radius:10px;margin:12px 0;font-size:13px;">{{ notice }}</div>{% endif %}
+
+  {% macro status_badge(s) %}
+    {% if s=='pending' %}<span class="badge badge-pending">待确认</span>
+    {% elif s=='confirmed' %}<span class="badge badge-done">已确认</span>
+    {% elif s=='rejected' %}<span class="badge badge-out">已驳回</span>
+    {% elif s=='cancelled' %}<span class="badge badge-low">已撤回</span>
+    {% endif %}
+  {% endmacro %}
+
+  {# 归属展示：未分配的草稿标红，提示老板需先指定业务员 #}
+  {% macro owner_row(d) %}
+    <div class="d-row"><span class="d-label">归属</span>
+      {% if d.staff_id %}<span class="d-value">{{ staff_map.get(d.staff_id, '业务员#%s'|format(d.staff_id)) }}</span>
+      {% else %}<span class="badge badge-out">未分配</span>{% endif %}
+    </div>
+  {% endmacro %}
+
+  {% if role == 'admin' and unassigned %}
+  <h2 style="font-size:14px;font-weight:600;margin:16px 0 8px;">未分配（{{ unassigned|length }}）</h2>
+  <div class="wine-meta" style="margin-bottom:8px;">历史遗留的无归属登记：业务员看不到也无法处置，请先指定经手业务员。</div>
+  {% for d in unassigned %}
+  <div class="deliver-card">
+    <div class="d-row"><span class="deliver-name">{{ d.wine_name }}</span><span class="deliver-qty">×{{ d.qty }}</span></div>
+    <div class="d-row"><span class="d-label">登记方</span><span class="d-value">{% if d.initiator_role=='admin' %}老板{% else %}业务员{% endif %}（{{ d.initiator_name }}）</span></div>
+    <div class="d-row"><span class="d-label">客户</span><span class="d-value">{{ d.customer_name }} · {{ d.customer_phone }}</span></div>
+    {{ owner_row(d) }}
+    <form method="post" action="/sale/draft/{{ d.id }}/assign" style="margin-top:10px;">
+      <div class="field">
+        <label>指定经手业务员</label>
+        <select name="staff_id" required>
+          <option value="">— 选择业务员 —</option>
+          {% for s in staff %}
+          <option value="{{ s.id }}">{{ s.name }}（{{ s.area }}）</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-gold btn-block">确定归属</button>
+    </form>
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if pending_for_me %}
+  <h2 style="font-size:14px;font-weight:600;margin:16px 0 8px;">待我确认（{{ pending_for_me|length }}）</h2>
+  {% for d in pending_for_me %}
+  <div class="deliver-card">
+    <div class="d-row"><span class="deliver-name">{{ d.wine_name }}</span><span class="deliver-qty">×{{ d.qty }}</span></div>
+    <div class="d-row"><span class="d-label">登记方</span><span class="d-value">{% if d.initiator_role=='admin' %}老板{% else %}业务员{% endif %}（{{ d.initiator_name }}）</span></div>
+    {{ owner_row(d) }}
+    <div class="d-row"><span class="d-label">客户</span><span class="d-value">{{ d.customer_name }} · {{ d.customer_phone }}</span></div>
+    {% if d.customer_district or d.customer_address %}<div class="d-row"><span class="d-label">地址</span><span class="d-value" style="font-size:12px;">{% if d.customer_district %}{{ d.customer_district }} {% endif %}{{ d.customer_address }}</span></div>{% endif %}
+    {% if d.customer_remark %}<div class="d-row"><span class="d-label">备注</span><span class="d-value" style="font-size:12px;color:var(--orange);">{{ d.customer_remark }}</span></div>{% endif %}
+    <div style="display:flex;gap:8px;margin-top:10px;">
+      <form method="post" action="/sale/draft/{{ d.id }}/confirm" onsubmit="return confirm('确认该线下销售？确认后将扣库存并计入报表。')"><button class="btn btn-success btn-block" type="submit">确认生效</button></form>
+      <form method="post" action="/sale/draft/{{ d.id }}/reject" onsubmit="return confirm('确认驳回该登记？')"><button class="btn btn-ghost btn-block" type="submit">驳回</button></form>
+    </div>
+  </div>
+  {% endfor %}
+  {% else %}
+  <div class="empty" style="margin-top:16px;"><div class="ico"><svg class="ico ico-stroke" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg></div><div class="txt">暂无待我确认的登记</div></div>
+  {% endif %}
+
+  {% if mine_pending %}
+  <h2 style="font-size:14px;font-weight:600;margin:16px 0 8px;">我登记的（待对方确认，{{ mine_pending|length }}）</h2>
+  {% for d in mine_pending %}
+  <div class="deliver-card">
+    <div class="d-row"><span class="deliver-name">{{ d.wine_name }}</span><span class="deliver-qty">×{{ d.qty }}</span></div>
+    <div class="d-row"><span class="d-label">客户</span><span class="d-value">{{ d.customer_name }} · {{ d.customer_phone }}</span></div>
+    {{ owner_row(d) }}
+    <div class="d-row"><span class="d-label">状态</span>{{ status_badge(d.status) }}</div>
+    <form method="post" action="/sale/draft/{{ d.id }}/cancel" style="margin-top:8px;" onsubmit="return confirm('撤回该登记？')"><button class="btn btn-ghost btn-block" type="submit">撤回登记</button></form>
+  </div>
+  {% endfor %}
+  {% endif %}
+
+  {% if history %}
+  <h2 style="font-size:14px;font-weight:600;margin:16px 0 8px;">{% if role=='delivery' %}我的历史{% else %}历史记录{% endif %}（{{ history|length }}）</h2>
+  {% for d in history %}
+  <div class="deliver-card done">
+    <div class="d-row"><span class="deliver-name">{{ d.wine_name }}</span><span class="deliver-qty">×{{ d.qty }}</span></div>
+    <div class="d-row"><span class="d-label">登记方</span><span class="d-value">{% if d.initiator_role=='admin' %}老板{% else %}业务员{% endif %}（{{ d.initiator_name }}）</span></div>
+    {{ owner_row(d) }}
+    <div class="d-row"><span class="d-label">客户</span><span class="d-value">{{ d.customer_name }}</span></div>
+    <div class="d-row"><span class="d-label">结果</span>{{ status_badge(d.status) }}
+      {% if d.status=='confirmed' %}<span class="wine-meta">· {{ d.confirmed_by }}</span>{% endif %}
+      {% if d.status=='rejected' %}<span class="wine-meta">· {{ d.rejected_reason }}</span>{% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}

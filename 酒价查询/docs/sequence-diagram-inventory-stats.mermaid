@@ -1,0 +1,63 @@
+sequenceDiagram
+    autonumber
+    actor Boss as 老板（浏览器）
+    participant R as app.py::admin_inventory
+    participant K as app.py 聚合内核<br/>(_stock_overview/_inout_summary/…)
+    participant S as store 门面（只读）
+    participant T as admin_inventory.html
+
+    Boss->>R: GET /admin/inventory?mode=in&preset=30d&wine_index=&change_type=&date_from=&date_to=
+
+    R->>R: session.get("admin") 鉴权，未登录 → redirect /admin/login
+
+    Note over R: ① 解析筛选参数
+    R->>R: f_wine_index = _int_arg("wine_index")
+    R->>R: f_change_type = args["change_type"].strip()  ★原样保留，不做合法性改写
+    R->>R: f_mode = args["mode"] if in ("in","out","adj") else ""
+    R->>K: _resolve_period(preset, date_from, date_to)
+    K-->>R: (f_date_from, f_date_to, f_preset, period_label)  ★默认近30天
+
+    Note over R,S: ② 区块A 数据源（全局快照，★不带任何日期条件）
+    R->>S: load_data()
+    S-->>R: wines[]（含已下架）
+    R->>S: low_stock_wines()
+    S-->>R: low[]（仅在售，含 status）
+    R->>K: _stock_overview(wines, low)
+    K->>S: snapshot_cost_unit(cost_price) / cost_total_of(cu, stock)
+    S-->>K: 成本快照（<=0 → None，绝不当 0）
+    K-->>R: ov{wine_count,total_bottles,total_value,pending_cost_*,health,aroma_rows}
+
+    Note over R,S: ③ 区块C/D 数据源（本期流水，★一次全量查询）
+    R->>S: list_inventory_logs(wine_index, change_type, date_from, date_to, limit=None)
+    Note right of S: change_type 非法 → store 裁决返回 []<br/>（现有行为，路由绝不绕过）
+    S-->>R: logs_raw[]（已按 date DESC, id DESC 排序）
+
+    R->>R: logs_scope = [l for l in logs_raw if _in_mode(l.change_type, f_mode)]
+    Note right of R: mode 为路由层归并概念，store 不认识<br/>与 change_type 是 AND 交集语义，交集为空即返回空
+
+    R->>K: _inout_summary(logs_scope)   ★吃全量，不吃截断后的明细
+    K->>K: 按 INOUT_GROUPS 预建 7 种类型行（全 0）
+    loop 每条 log
+        K->>K: qty>0 → up 桶；qty<0 → down 桶（按记录符号，不按类型）
+    end
+    K->>K: assert net_change == Σ qty_change   ★账平恒等式自检
+    K-->>R: inout{groups,in_*,out_*,adj_*,net_change,total_count}
+
+    Note over R: ④ 明细切片（等价于再查一次 limit=300，但无竞态）
+    R->>R: total_count = len(logs_scope)
+    R->>R: logs = logs_scope[:DETAIL_LIMIT]；shown_count = len(logs)
+    R->>R: truncated = total_count > DETAIL_LIMIT
+
+    Note over R: ⑤ 按钮组 URL（模板零逻辑）
+    R->>K: _build_qs_links(base_args, "mode", 四个分类)
+    K-->>R: mode_links[]
+    R->>K: _build_qs_links(base_args, "preset", 四个时间预设)
+    K-->>R: preset_links[]
+
+    R->>T: render_template(ov, inout, logs, low, wine_opts, labels,<br/>change_types, type_dir, mode_links, preset_links,<br/>period_label, total_count, shown_count, truncated, f_*)
+
+    T->>T: 区块A 渲染 ov（.stats/.stat + .rank-bar 占比条）
+    T->>T: 区块B 渲染 low（★原样保留；无预警时仍出 ✅ 提示，但A区照常显示）
+    T->>T: 区块C 渲染 inout + mode_links/preset_links（.tabs a.on 选中态）
+    T->>T: 区块D 渲染 logs（方向色标 + 中文名 + 共N条/展示M条 + 截断提示）
+    T-->>Boss: HTML

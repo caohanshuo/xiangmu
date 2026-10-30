@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block body_class %}admin{% endblock %}
+{% block title %}后台登录 · 酒行通{% endblock %}
+{% block body %}
+{# ════════════ 老板端登录：SaaS 双栏布局（左品牌区 / 右表单区） ════════════
+   ★ 刻意不放「返回商城首页」入口：商城是顾客的地盘，后台是员工的地盘，
+     两个场域不该互相串门——这也是有赞 / 金蝶 / 美团商家版的一致做法。 #}
+<div class="alogin">
+  {# —— 左侧品牌区：深色衬底建立「内部系统」的庄重感，与商城的浅红清爽拉开距离 —— #}
+  <aside class="alogin-brand">
+    <div class="alogin-brand-inner">
+      <div class="alogin-crest">
+        <!-- 品牌徽标：白酒瓶 + 小酒杯（藏青金配色） -->
+        <svg viewBox="0 0 100 100" role="img" aria-label="酒行通">
+          <path d="M28 4 l12 0 l0 9 l-2 0 l0 15 l2 0 l0 4 l10 12 l0 48 l-32 0 l0 -48 l10 -12 l0 -4 l2 0 l0 -15 l-2 0 z" fill="#1E3A5F" stroke="#D6E2F0" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M28 4 l12 0 l0 3 l-12 0 z" fill="#A8841C"/>
+          <path d="M28 7 l12 0 l0 6 l-12 0 z" fill="#C9A227"/>
+          <path d="M30 15 l8 0 l0 5 l-8 0 z" fill="#C9A227"/>
+          <path d="M28 28 l12 0 l0 4 l-12 0 z" fill="#C9A227"/>
+          <path d="M21 48 l4 0 l0 40 l-4 0 z" fill="#D6E2F0"/>
+          <path d="M22 54 l24 0 l0 28 l-24 0 z" fill="#FAF6EC"/>
+          <path d="M25 57 l18 0 l0 5 l-18 0 z" fill="#D6453F"/>
+          <path d="M34 65 l8 6 l-8 6 l-8 -6 z" fill="#C9A227"/>
+          <path d="M34 68 l4 3 l-4 3 l-4 -3 z" fill="#1E3A5F"/>
+          <path d="M31 79 l6 0 l0 2 l-6 0 z" fill="#C9A227"/>
+          <path d="M18 90 l32 0 l0 2 l-32 0 z" fill="#16294A"/>
+          <path d="M58 66 l26 0 l-5 22 l3 0 l0 6 l-22 0 l0 -6 l3 0 l-5 -22 z" fill="#FAF6EC" stroke="#C9A227" stroke-width="1.2" stroke-linejoin="round"/>
+          <path d="M59 66 l24 0 l0 3 l-24 0 z" fill="#C9A227"/>
+          <path d="M60 69 l22 0 l-2 9 l-18 0 z" fill="#E8B44A"/>
+        </svg>
+      </div>
+      <div class="alogin-name">酒行通</div>
+      <div class="alogin-tag">经营管理后台</div>
+      <ul class="alogin-feats">
+        <li><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>库存台账 · 出入库按箱按瓶</li>
+        <li><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>订单配送 · 任务实时跟踪</li>
+        <li><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>毛利报表 · 成本利润一目了然</li>
+      </ul>
+    </div>
+    <div class="alogin-brand-foot">© 2026 酒行通 · 内部经营系统</div>
+  </aside>
+
+  {# —— 右侧表单区 —— #}
+  <main class="alogin-main">
+    <div class="alogin-card">
+      <div class="alogin-title">欢迎回来</div>
+      <div class="alogin-tip">{% if tab == 'delivery' %}请输入业务员账号密码{% else %}请选择身份并登录{% endif %}</div>
+
+      <div class="alogin-tabs">
+        <a class="{% if tab=='admin' %}on{% endif %}" href="?t=admin">老板 / 管理员</a>
+        <a class="{% if tab=='delivery' %}on{% endif %}" href="?t=delivery">业务员</a>
+      </div>
+
+      <form method="post">
+        <input type="hidden" name="role" value="{{ tab }}">
+        {% if tab == 'admin' %}
+        <div class="field">
+          <label>老板账号</label>
+          <input type="text" name="username" placeholder="例如 owner" autofocus autocomplete="username" required>
+        </div>
+        {% else %}
+        <div class="field">
+          <label>店铺代码</label>
+          <input type="text" name="shop_slug" value="{{ current_shop_slug if current_shop_slug != 'main' else '' }}" placeholder="向老板获取店铺代码" required>
+        </div>
+        <div class="field">
+          <label>用户名</label>
+          <input type="text" name="username" placeholder="业务员用户名" autofocus autocomplete="username">
+        </div>
+        {% endif %}
+        <div class="field">
+          <label>密码</label>
+          <input type="password" name="pass" placeholder="{% if tab=='admin' %}管理员密码{% else %}登录密码{% endif %}" {% if tab != 'delivery' %}autofocus{% endif %} {% if error %}class="is-error"{% endif %} autocomplete="current-password">
+        </div>
+        {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+        <button class="btn btn-primary btn-block">{% if tab == 'delivery' %}以业务员身份登录{% else %}以老板身份登录{% endif %}</button>
+      </form>
+
+      <p class="alogin-help">{% if tab == 'delivery' %}账号和店铺代码由老板提供{% else %}<a href="/admin/register">还没有店铺？创建老板账号</a>{% endif %}</p>
+
+      <div class="alogin-secure">
+        <svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        本系统仅供内部员工使用，登录行为将被记录
+      </div>
+    </div>
+  </main>
+</div>
+{% endblock %}

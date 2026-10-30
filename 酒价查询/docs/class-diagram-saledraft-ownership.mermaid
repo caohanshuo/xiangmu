@@ -1,0 +1,113 @@
+classDiagram
+    class Routes_app_py {
+        +_sale_draft_role() str|None
+        +_actor_staff_id() int|None
+        +_require_delivery_identity() Response|None
+        +_delivery_name() str
+        +sale_draft_new(index)
+        +sale_drafts()
+        +sale_draft_confirm(did)
+        +sale_draft_reject(did)
+        +sale_draft_cancel(did)
+        +sale_draft_assign(did)
+    }
+    class StoreFacade {
+        +create_sale_draft(wine_index, qty, customer_info, staff_id, initiator_role, initiator_name) dict
+        +confirm_sale_draft(draft_id, actor_role, actor_name, actor_staff_id) dict|False
+        +reject_sale_draft(draft_id, actor_name, reason, actor_role, actor_staff_id) bool
+        +cancel_sale_draft(draft_id, actor_role, actor_staff_id) bool
+        +assign_sale_draft(draft_id, staff_id, actor_role) bool
+        +load_sale_drafts() list~dict~
+        -_backend() module
+    }
+    class JsonBackend {
+        -_active_staff_ids() set~int~
+        +create_sale_draft(...) dict
+        +confirm_sale_draft(...) dict|False
+        +reject_sale_draft(...) bool
+        +cancel_sale_draft(...) bool
+        +assign_sale_draft(...) bool
+        +load_sale_drafts() list~dict~
+        +save_sale_drafts(data) None
+    }
+    class DbBackend {
+        -_active_staff_ids() set~int~
+        +create_sale_draft(...) dict
+        +confirm_sale_draft(...) dict|False
+        +reject_sale_draft(...) bool
+        +cancel_sale_draft(...) bool
+        +assign_sale_draft(...) bool
+        +load_sale_drafts() list~dict~
+    }
+    class DraftGuard_dto {
+        +DRAFT_DENY_MSG str
+        +can_actor_touch_draft(draft_staff_id, actor_role, actor_staff_id) bool
+        +assert_draft_staff_id(staff_id, valid_staff_ids) int
+        +is_unassigned_draft(draft_staff_id) bool
+        +sale_draft_to_dict(d) dict
+        +apply_sale_draft(d, r) None
+    }
+    class BizError {
+        +str message
+        +int code
+    }
+    class SaleDraftDict {
+        +int id
+        +int wine_index
+        +str wine_name
+        +int qty
+        +str customer_name
+        +str customer_phone
+        +str customer_district
+        +str customer_address
+        +str customer_remark
+        +int|None staff_id
+        +str initiator_role
+        +str initiator_name
+        +str status
+        +str created_at
+        +str|None confirmed_by
+        +str|None confirmed_at
+        +str|None rejected_by
+        +str|None rejected_reason
+        +int|None customer_id
+        +int|None order_id
+    }
+    class SaleDraft_ORM {
+        +Integer id
+        +Integer wine_index
+        +Integer qty
+        +Integer staff_id
+        +String initiator_role
+        +String initiator_name
+        +String status
+        +Integer customer_id
+        +BigInteger order_id
+    }
+    class Staff {
+        +int id
+        +str name
+        +str phone
+        +str area
+        +str username
+        +str pw_hash
+        +bool active
+    }
+    class SessionIdentity {
+        +bool admin
+        +bool delivery
+        +int staff_id
+    }
+
+    Routes_app_py --> SessionIdentity : 唯一身份来源(登录时写入)
+    Routes_app_py --> StoreFacade : 取身份 + 透传, 无业务逻辑
+    StoreFacade --> JsonBackend : STORAGE_MODE=json
+    StoreFacade --> DbBackend : STORAGE_MODE=db
+    JsonBackend ..> DraftGuard_dto : 共用同一份权限规则
+    DbBackend ..> DraftGuard_dto : 共用同一份权限规则
+    DraftGuard_dto ..> BizError : 归属非法时抛出
+    JsonBackend --> SaleDraftDict : 直接读写 sale_drafts.json
+    DbBackend --> SaleDraft_ORM : ORM 行(FOR UPDATE)
+    DbBackend ..> SaleDraftDict : 出口 sale_draft_to_dict, 绝不返 ORM
+    SaleDraftDict --> Staff : staff_id 弱引用(无 FK, 可悬空)
+    SaleDraft_ORM --> Staff : staff_id 弱引用(无 FK, 可悬空)

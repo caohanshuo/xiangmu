@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block body_class %}admin{% endblock %}
+{% block title %}创建店铺 · 酒行通{% endblock %}
+{% block body %}
+<div class="page-narrow" style="padding-top:36px;">
+  <div class="card">
+    <h1 style="font-size:24px;margin-bottom:6px;">创建独立店铺</h1>
+    <p class="mini" style="margin-bottom:20px;">商品、客户、员工、订单、库存和报表均使用独立数据库。</p>
+    {% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+    <form method="post">
+      <div class="field"><label>店铺名称</label><input name="shop_name" maxlength="40" required placeholder="例如：陈老板酒水行"></div>
+      <div class="field"><label>店铺代码</label><input name="slug" minlength="3" maxlength="32" pattern="[a-z0-9][a-z0-9-]{2,31}" required placeholder="例如 chen-wine"><small>用于商城链接，只能填写小写字母、数字和横线</small></div>
+      <div class="field"><label>老板账号</label><input name="username" minlength="3" maxlength="32" required autocomplete="username"></div>
+      <div class="field"><label>登录密码</label><input type="password" name="pass" minlength="10" required autocomplete="new-password"></div>
+      <div class="field"><label>确认密码</label><input type="password" name="confirm" minlength="10" required autocomplete="new-password"></div>
+      <button class="btn btn-primary btn-block" type="submit">创建并进入管理后台</button>
+    </form>
+    <a class="btn btn-ghost btn-block" href="/admin/login" style="margin-top:10px;">返回登录</a>
+  </div>
+</div>
+{% endblock %}

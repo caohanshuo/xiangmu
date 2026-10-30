@@ -1,0 +1,52 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'categories' %}
+{% block title %}品类管理 · 管理后台{% endblock %}
+{% block page_title %}品类管理{% endblock %}
+{% block content %}
+  {% set _msg = request.args.get('msg') %}
+  {% set _err = request.args.get('err') %}
+  {% if _msg %}<div class="alert alert-info">{{ _msg }}</div>{% endif %}
+  {% if _err %}<div class="alert alert-error">{{ _err }}</div>{% endif %}
+
+  <h2 style="font-size:15px;font-weight:600;margin:0 0 12px;">添加品类</h2>
+  <form method="post" action="/admin/category/add" class="card" style="margin-bottom:18px;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+    <div class="field" style="flex:1;min-width:200px;margin:0;">
+      <label>品类名称</label>
+      <input name="name" placeholder="如：白酒 / 红酒 / 啤酒" required>
+    </div>
+    <button class="btn btn-primary">添加</button>
+  </form>
+
+  <h2 style="font-size:15px;font-weight:600;margin:8px 0 12px;">现有品类</h2>
+  {% if categories %}
+  <div class="card table-scroll" style="padding:0;margin-bottom:18px;">
+    <table class="table">
+      <thead><tr><th>品类</th><th>在售酒品（款）</th><th>操作</th></tr></thead>
+      <tbody>
+      {% for c in categories %}
+        <tr>
+          <td style="font-weight:600;">{{ c.name }}</td>
+          <td class="num">{{ c.count }}</td>
+          <td>
+            {% if c.count > 0 %}
+            <span class="mini" title="该品类下还有在售酒品，请先改类或下架后再删除">不可删除（{{ c.count }} 款在售）</span>
+            {% else %}
+            <form method="post" action="/admin/category/delete" style="display:inline;" onsubmit="return confirm('确定删除品类「{{ c.name }}」？');">
+              <input type="hidden" name="id" value="{{ c.id }}">
+              <button type="submit" class="btn btn-ghost btn-sm">删除</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="mini" style="margin-bottom:18px;">暂无品类，先在上方添加一个吧</div>
+  {% endif %}
+
+  <div class="mini" style="margin-bottom:18px;">
+    库存统计的「品类分布」即按此处的品类汇总；酒品在「酒品 → 编辑」里选择所属品类。
+  </div>
+{% endblock %}

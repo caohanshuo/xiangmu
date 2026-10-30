@@ -1,0 +1,107 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'dashboard' %}
+{% block title %}工作台 · 管理后台{% endblock %}
+{% block page_title %}工作台{% endblock %}
+{% block page_actions %}
+<a class="btn btn-ghost btn-sm" href="/admin/stockin">入库</a>
+<a class="btn btn-ghost btn-sm" href="/admin/stockout">出库</a>
+<a class="btn btn-primary btn-sm" href="/admin/wine/add">+ 添加酒品</a>
+{% endblock %}
+{% block content %}
+<div class="stats" style="margin-bottom:14px;">
+  <div class="stat"><div class="num green">¥{{ '{:,}'.format(today_revenue) }}</div><div class="lbl">今日营收</div></div>
+  <div class="stat"><div class="num">¥{{ '{:,}'.format(month_revenue) }}</div><div class="lbl">本月营收</div></div>
+  <div class="stat"><div class="num orange">{{ pending_count }}</div><div class="lbl">待配送（单）</div></div>
+  <div class="stat"><div class="num {% if low_count %}wine{% endif %}">{{ low_count }}</div><div class="lbl">库存预警（款）</div></div>
+</div>
+<div class="mini" style="margin:-6px 0 14px;">营收口径：仅统计已收款订单（待配送 / 赊账不计入）{% if receivable %} · 应收账款 <b style="color:var(--red);">¥{{ '{:,}'.format(receivable) }}</b>{% endif %}</div>
+
+{% if unassigned_count or receivable_count or pending_return_count or missing_cost_count %}
+<div class="card" style="margin-bottom:14px;border-left:4px solid var(--orange);">
+  <div class="acard-head"><div class="acard-title">老板今日待办</div><span class="mini">按经营风险排序</span></div>
+  {% if receivable_count %}<div class="mini-row"><div class="l"><div class="t1">催收已送达货款</div><div class="t2">{{ receivable_count }} 笔，共 ¥{{ '{:,}'.format(receivable) }}</div></div><a class="btn btn-danger btn-sm" href="/admin/orders?t=receivable">去核销</a></div>{% endif %}
+  {% if unassigned_count %}<div class="mini-row"><div class="l"><div class="t1">分配无人负责的订单</div><div class="t2">{{ unassigned_count }} 笔待配送订单尚未分配</div></div><a class="btn btn-gold btn-sm" href="/admin/orders?t=unassigned">去分配</a></div>{% endif %}
+  {% if pending_return_count %}<div class="mini-row"><div class="l"><div class="t1">处理退换货</div><div class="t2">{{ pending_return_count }} 笔售后等待处理</div></div><a class="btn btn-ghost btn-sm" href="/admin/returns">去处理</a></div>{% endif %}
+  {% if missing_cost_count %}<div class="mini-row"><div class="l"><div class="t1">补齐商品成本</div><div class="t2">{{ missing_cost_count }} 款在售商品无法计算真实毛利</div></div><a class="btn btn-ghost btn-sm" href="/admin/wines">去维护</a></div>{% endif %}
+</div>
+{% endif %}
+
+{% if msg_pending %}
+<div class="alert alert-info" style="justify-content:space-between;">
+  <span> 有 <b>{{ msg_pending }}</b> 条客户留言待回复</span>
+  <a class="btn btn-ghost btn-sm" href="/admin/messages">去回复</a>
+</div>
+{% endif %}
+
+<div class="agrid agrid-2" style="margin-bottom:14px;">
+  <div class="card">
+    <div class="acard-head">
+      <div class="acard-title">近 7 日营收趋势</div>
+      <span class="mini">今日 ¥{{ '{:,}'.format(today_revenue) }}</span>
+    </div>
+    <div class="chart" style="height:150px;">
+      {% for v in chart_vals %}
+      <div class="bar {% if chart_max>0 and v==chart_max %}peak{% endif %}" style="height:{{ (v / chart_max * 100) if chart_max>0 else 0 }}%;" title="{{ chart_dates[loop.index0] }}: ¥{{ v }}"></div>
+      {% endfor %}
+    </div>
+    <div style="display:flex;justify-content:space-between;" class="mini">
+      <span>{{ chart_dates[0] }}</span><span>今天</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="acard-head"><div class="acard-title">快捷操作</div></div>
+    <div class="quick-ops">
+      <a class="quick-op" href="/admin/wine/add"><svg viewBox="0 0 24 24"><path d="M10 3h4v4l2 3v11H8V10l2-3V3z"/><path d="M12 12v5M9.5 14.5h5"/></svg>添加酒品</a>
+      <a class="quick-op" href="/admin/stockin"><svg viewBox="0 0 24 24"><path d="M12 3v10"/><path d="M7 8l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>商品入库</a>
+      <a class="quick-op" href="/admin/stockout"><svg viewBox="0 0 24 24"><path d="M12 13V3"/><path d="M7 8l5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>商品出库</a>
+      <a class="quick-op" href="/admin/stocktake"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2"/><path d="M9 12l2 2 4-4"/></svg>库存盘点</a>
+      <a class="quick-op" href="/sale/drafts"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>销售登记</a>
+      <a class="quick-op" href="/admin/orders"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>处理订单</a>
+    </div>
+  </div>
+</div>
+
+<div class="agrid agrid-2r">
+  <div class="card">
+    <div class="acard-head">
+      <div class="acard-title">最近订单</div>
+      <a class="acard-more" href="/admin/orders">查看全部 →</a>
+    </div>
+    {% if recent_orders %}
+      {% for o in recent_orders %}
+      <div class="mini-row">
+        <div class="l">
+          <div class="t1">{{ o.customer }} · ¥{{ o.total }}</div>
+          <div class="t2">#{{ o.order_id }} · {{ o.date }} · 共 {{ o.bottles }} 瓶</div>
+        </div>
+        {% if o.status == '已退货' %}<span class="badge badge-out">已退货</span>
+        {% else %}<span class="badge {% if o.status=='待处理' %}badge-pending{% else %}badge-done{% endif %}">{{ o.status }}</span>{% endif %}
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="mini" style="padding:18px 0;text-align:center;">还没有订单</div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="acard-head">
+      <div class="acard-title">库存预警</div>
+      <a class="acard-more" href="/admin/wines?filter=low">查看全部 →</a>
+    </div>
+    {% if low %}
+      {% for r in low %}
+      <div class="mini-row">
+        <div class="l">
+          <div class="t1">{{ r.name }}</div>
+          <div class="t2">安全线 {{ r.safety_stock }} 瓶</div>
+        </div>
+        <span class="badge {% if r.status == '缺货' %}badge-out{% else %}badge-low{% endif %}">{{ r.status }} · 余 {{ r.stock }}</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="mini" style="padding:18px 0;text-align:center;">库存都在安全线以上，无需补货</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

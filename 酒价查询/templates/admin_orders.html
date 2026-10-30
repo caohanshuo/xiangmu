@@ -1,0 +1,107 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'orders' %}
+{% block title %}订单管理 · 管理后台{% endblock %}
+{% block page_title %}订单管理{% endblock %}
+{% block content %}
+  <div class="stats" style="margin-bottom:14px;">
+    <div class="stat"><div class="num">{{ total }}</div><div class="lbl">总订单</div></div>
+    <div class="stat"><div class="num orange">{{ pending_count }}</div><div class="lbl">待配送</div></div>
+    <div class="stat"><div class="num green">{{ done_count }}</div><div class="lbl">已送达</div></div>
+    <div class="stat"><div class="num wine">{{ receivable_count }}</div><div class="lbl">待收款</div></div>
+  </div>
+
+  <div class="tabs">
+    <a class="{% if tab=='all' %}on{% else %}{% endif %}" href="?t=all">全部</a>
+    <a class="{% if tab=='pending' %}on{% else %}{% endif %}" href="?t=pending">待配送</a>
+    <a class="{% if tab=='done' %}on{% else %}{% endif %}" href="?t=done">已送达</a>
+    <a class="{% if tab=='unassigned' %}on{% else %}{% endif %}" href="?t=unassigned">未分配 {{ unassigned_count }}</a>
+    <a class="{% if tab=='receivable' %}on{% else %}{% endif %}" href="?t=receivable">待收款 {{ receivable_count }}</a>
+  </div>
+
+  <div class="workflow-note">
+    <strong>标准履约流程</strong>
+    <span>分配配送员</span><i>→</i><span>配送员接单</span><i>→</i><span>开始配送</span><i>→</i><span>确认送达</span><i>→</i><span>确认收款</span>
+  </div>
+
+  <div class="stack">
+    {% for o in orders %}
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span style="font-size:12px;color:var(--text-3);">#{{ o.order_id }} · {{ o.date }}</span>
+        <div style="display:flex;gap:6px;">
+          {% if o.get('has_return') %}<span class="badge badge-out">有退换</span>{% endif %}
+          {% if o.status == '已退货' %}<span class="badge badge-out">已退货</span>
+          {% else %}<span class="badge {% if o.status=='待处理' %}badge-pending{% else %}badge-done{% endif %}">{{ o.status }}</span>{% endif %}
+        </div>
+      </div>
+
+      {% for it in o["items"] %}
+      <div style="display:flex;justify-content:space-between;padding:5px 0;font-size:14px;">
+        <span>{{ it.wine_name }} <span style="color:var(--orange);font-size:12px;">{{ it.mode }}装</span></span>
+        <span style="font-weight:600;">×{{ it.qty }} · ¥{{ it.subtotal }}</span>
+      </div>
+      {% endfor %}
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);margin-top:6px;">
+        <span style="color:var(--text-2);font-size:13px;">合计（共 {{ o.bottles }} 瓶）</span>
+        <span class="wine-price" style="font-size:19px;">¥{{ o.total }}</span>
+      </div>
+
+      <div style="font-size:13px;color:var(--text-2);margin-top:4px;">{{ o.customer }} · {{ o.phone }}</div>
+      <div style="font-size:13px;color:var(--text-2);"> {% if o.district %}{{ o.district }} {% endif %}{{ o.address }}</div>
+      {% if o.remark %}<div style="font-size:13px;color:var(--orange);margin-top:4px;"> {{ o.remark }}</div>{% endif %}
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;border-top:1px solid var(--line);padding-top:10px;">
+        <div style="font-size:13px;">
+          <span style="color:var(--text-3);">业务员：</span>
+          {% if o.staff_id is not none and staff_map[o.staff_id] %}<b>{{ staff_map[o.staff_id] }}</b>{% else %}<span style="color:var(--text-3);">未分配</span>{% endif %}
+          <span style="color:var(--text-3);margin-left:10px;">货款：</span>
+          {% if o.pay_status == '已结清' %}<span class="badge badge-done">已结清</span>{% else %}<span class="badge badge-pending">货到付款</span>{% endif %}
+        </div>
+        <div style="display:flex;gap:6px;position:relative;">
+          {% if o.status == '待处理' %}
+            <button class="btn btn-ghost btn-sm" onclick="togglePop(this)" data-oid="{{ o.order_id }}" data-district="{{ o.district }}">分配</button>
+            <div class="assign-pop" id="pop-{{ o.order_id }}" style="display:none;position:absolute;top:100%;right:0;z-index:100;background:#fff;border:1px solid var(--line-2);border-radius:10px;box-shadow:var(--shadow-lg);padding:8px;width:200px;margin-top:4px;"></div>
+          {% elif o.status == '配送中' %}
+            <form method="post" action="/admin/order/{{ o.order_id }}/done" style="display:inline;" onsubmit="return confirm('仅当配送员已实际送达时代为确认，继续？')"><button class="btn btn-success btn-sm" type="submit">代确认送达</button></form>
+          {% elif o.status == '已配送' and not o.get('has_return') %}
+            <a class="btn btn-ghost btn-sm" href="/admin/order/{{ o.order_id }}/return">退换</a>
+            {% if o.pay_status != '已结清' %}<form method="post" action="/admin/order/{{ o.order_id }}/settle" style="display:inline;" onsubmit="return confirm('确认已收到该订单货款 ¥{{ o.total }}？')"><button class="btn btn-gold btn-sm" type="submit">确认收款</button></form>{% endif %}
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% else %}
+      <div class="empty"><div class="ico"><svg class="ico ico-stroke" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h6"/></svg></div><div class="txt">暂无订单</div></div>
+    {% endfor %}
+  </div>
+
+<script>
+var staffData = {{ staff_json|safe }};
+function norm(a){a=(a||'').trim();['市','区','县','省'].forEach(function(s){if(a.endsWith(s)&&a.length>1)a=a.slice(0,-1)});return a;}
+function matchArea(sa,d){var s=norm(sa),dd=norm(d);if(!s||!dd)return false;return s.indexOf(dd)>=0||dd.indexOf(s)>=0;}
+function togglePop(btn){
+  var pop=document.getElementById('pop-'+btn.getAttribute('data-oid'));
+  var open=pop.style.display==='block';
+  document.querySelectorAll('.assign-pop').forEach(function(p){p.style.display='none';});
+  if(open)return;
+  pop.style.display='block';
+  var district=btn.getAttribute('data-district')||'';
+  var matched=staffData.filter(function(s){return matchArea(s.area,district);});
+  if(matched.length===0){pop.innerHTML='<div style="padding:12px;text-align:center;color:var(--text-3);font-size:12px;">该区域暂无业务员<br>请先在员工管理添加</div>';return;}
+  var html='';
+  matched.forEach(function(s){html+='<div style="padding:8px 10px;border-radius:8px;cursor:pointer;font-size:13px;display:flex;justify-content:space-between;" onclick="assign('+btn.getAttribute('data-oid')+','+s.id+')" onmouseover="this.style.background=\'var(--green-soft)\'" onmouseout="this.style.background=\'transparent\'"><div><div style="font-weight:600;">'+s.name+'</div><div style="color:var(--text-3);font-size:11px;">'+s.area+'</div></div><div style="color:var(--green);font-weight:700;"></div></div>';});
+  pop.innerHTML=html;
+}
+function assign(oid,sid){
+  var data = new FormData(); data.append('sid', sid);
+  fetch('/admin/assign/'+oid, {method:'POST', body:data}).then(function(r){
+    if(!r.ok) throw new Error('分配失败'); window.location.reload();
+  }).catch(function(e){ alert(e.message); });
+}
+document.addEventListener('click',function(e){
+  var isPop = e.target.closest('.assign-pop');
+  var isToggle = e.target.tagName==='BUTTON' && e.target.getAttribute('onclick') && e.target.getAttribute('onclick').indexOf('togglePop')>=0;
+  if(!isPop && !isToggle){ document.querySelectorAll('.assign-pop').forEach(function(p){p.style.display='none';}); }
+});
+</script>
+{% endblock %}

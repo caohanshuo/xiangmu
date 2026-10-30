@@ -1,0 +1,154 @@
+%% 酒价查询 · 库存流水与毛利报表 关键调用时序
+%% 共 5 幕：① 盘点 ② 手动入库 ③ 确认草稿(成本快照+流水) ④ 编辑酒品(修T1+留痕) ⑤ 毛利报表聚合
+sequenceDiagram
+    autonumber
+    actor Boss as 老板(admin)
+    participant App as app.py 路由
+    participant Store as store 门面
+    participant JB as json_backend
+    participant DB as db_backend
+    participant Txn as _txn(write=True)<br/>单事务+行锁
+    participant Wines as wines / data.json
+    participant Logs as inventory_logs / .json
+    participant Sales as sales / sales.json
+
+    %% ================= 幕一：盘点 stocktake =================
+    rect rgb(250, 247, 242)
+    Note over Boss,Logs: 幕一 · P0-3 盘点（老板直接操作，无审批 Q5）
+    Boss->>App: GET /admin/wine/3/stocktake
+    App->>Store: load_data()
+    Store-->>App: list[dict]（含 stock / safety_stock）
+    App-->>Boss: wine_stocktake.html（显示账面库存）
+    Boss->>App: POST actual=88, reason="月末盘点"
+    App->>App: 校验 actual 为非负整数（前端+后端双校验）
+    App->>Store: stocktake(3, 88, reason, "admin", "老板")
+    alt STORAGE_MODE=db
+        Store->>DB: stocktake(...)
+        DB->>Txn: with _txn(write=True)
+        Txn->>Wines: SELECT ... FOR UPDATE (wine sort_index=3)
+        Wines-->>Txn: Wine 行（stock_before=90）
+        alt wine 不存在
+            Txn-->>DB: return False（零副作用，不 add/flush）
+        else actual == stock_before
+            Txn-->>DB: {"changed": false}（盘平不写流水）
+        else 有差异
+            Txn->>Wines: wine.stock = 88
+            Txn->>Txn: db.next_seq(session, "inventory_log_id")
+            Txn->>Logs: INSERT change_type=stocktake<br/>qty_change=-2 (=after-before)<br/>stock_before=90 stock_after=88<br/>warehouse=默认仓 operator=老板
+            Note over Txn,Logs: ★ 库存与流水同一个 session<br/>同 commit / 同 rollback，原子
+            Txn-->>DB: session.flush()
+        end
+        DB-->>Store: dict
+    else STORAGE_MODE=json
+        Store->>JB: stocktake(...)
+        JB->>Wines: load_data()
+        JB->>Logs: load_inventory_logs()
+        JB->>JB: 计算 qty_change = actual - stock_before
+        JB->>Logs: save_inventory_logs(logs)  ①先写流水
+        JB->>Wines: save_data(wines)          ②后写库存
+        Note over JB,Wines: JSON 模式非原子（既有契约）<br/>固定顺序：流水先落盘，<br/>崩溃后"有流水无变更"可被盘点发现并修正
+        JB-->>Store: dict
+    end
+    Store-->>App: {"wine_index","wine_name","stock_before","stock_after","qty_change","changed","log_id"}
+    App-->>Boss: 302 /admin/inventory?notice=盘点完成 90→88（-2）
+    Note over Boss,Sales: ⛔ 盘点不写 sales、不影响营收与毛利
+    end
+
+    %% ================= 幕二：手动入库 stock_in =================
+    rect rgb(247, 250, 245)
+    Note over Boss,Logs: 幕二 · P0-7' 手动入库（unit_cost 仅留档，不回写 cost_price — Q6）
+    Boss->>App: POST /admin/wine/3/stockin qty=60 unit_cost=780 reason="XX酒业补货"
+    App->>Store: stock_in(3, 60, 780, reason, "admin", "老板")
+    Store->>DB: stock_in(...)
+    DB->>Txn: with _txn(write=True)
+    Txn->>Wines: SELECT ... FOR UPDATE
+    Txn->>Wines: wine.stock = 88 + 60 = 148
+    Note right of Txn: ⛔ 绝不执行 wine.cost_price = 780
+    Txn->>Logs: INSERT change_type=purchase_in<br/>qty_change=+60 unit_cost=780(留档)<br/>stock_before=88 stock_after=148
+    Txn-->>DB: flush
+    DB-->>Store: dict
+    Store-->>App: {"stock_before":88,"stock_after":148,...}
+    App-->>Boss: 302 /admin/inventory?notice=入库成功 88→148（+60）
+    end
+
+    %% ================= 幕三：确认草稿（成本快照 + 出库流水）=================
+    rect rgb(252, 245, 245)
+    Note over Boss,Sales: 幕三 · P0-2/P0-6 确认草稿 = 唯一生效点（草稿期铁律）
+    Boss->>App: GET /sale/draft/12/confirm
+    App->>Store: confirm_sale_draft(12, "admin", "老板", None)
+    Store->>DB: confirm_sale_draft(...)
+    DB->>Txn: with _txn(write=True)
+    Txn->>Txn: SELECT SaleDraft FOR UPDATE
+    alt 不存在 / 非 pending / 角色相同 / can_actor_touch_draft 为假
+        Txn-->>DB: return False
+        Note over Txn,Logs: ⛔ False 分支零副作用：<br/>不写 sales、不写 inventory_logs、不动库存
+    else 通过全部 guard
+        Txn->>Wines: _wines_for_update(session) → stock_before=148
+        Txn->>Txn: qty > stock ? → raise BizError（整事务回滚）
+        Txn->>Txn: 关联/新建客户 + db.next_seq("order_id")
+        Txn->>Txn: 写 Order + OrderItem
+        Txn->>Txn: cost_unit = wine.cost_price（快照，取当下值）
+        Txn->>Txn: cost_total = cost_unit × qty
+        Note right of Txn: ★ T3：qty 是【瓶数】<br/>绝不用 unit_price(整箱模式是箱价)配对
+        Txn->>Sales: INSERT Sale(quantity=qty, total, cost_unit, cost_total)
+        Txn->>Wines: wine.stock = 148 - qty
+        Txn->>Logs: INSERT change_type=draft_confirm_out<br/>qty_change=stock_after-stock_before（负）<br/>draft_id=12 order_id=新单号<br/>staff_id=draft.staff_id<br/>operator_role=admin operator_name=老板
+        Txn->>Txn: draft.status = "confirmed"
+        Txn-->>DB: flush（Order/Sale/Log/Wine/Draft 同一 commit）
+    end
+    DB-->>Store: {"order_id","customer_id","customer_created","temp_password"}
+    Store-->>App: dict
+    App-->>Boss: 302 /sale/drafts?notice=已确认…
+    Note over App,Logs: create/reject/cancel_sale_draft 三条路径<br/>⛔ 一律不写 inventory_logs、不写 sales、不动库存
+    end
+
+    %% ================= 幕四：编辑酒品（修 T1 + edit_adjust 留痕）=================
+    rect rgb(245, 247, 252)
+    Note over Boss,Logs: 幕四 · P0-8 修 T1 键静默丢失 + P0-9 编辑改库存留痕
+    Boss->>App: POST /admin/wine/3/edit （表单含 cost_price / safety_stock）
+    App->>Store: load_data() → 取 current = wines[3]
+    App->>App: form_fields = 表单已提交的键（未提交的键不放进 dict）
+    App->>Store: update_wine(3, form_fields, "admin", "老板")
+    Store->>DB: update_wine(...)
+    DB->>Txn: with _txn(write=True)
+    Txn->>Wines: SELECT ... FOR UPDATE → current
+    Txn->>Txn: merged = dto.merge_wine_fields(wine_to_dict(current), form_fields)
+    Note right of Txn: ★ 修 T1：merge 语义<br/>表单未提交的键沿用旧值<br/>deleted / img / cost_price / safety_stock 不再被清零
+    Txn->>Txn: stock_before = current.stock；stock_after = merged["stock"]
+    Txn->>Wines: apply_wine(wine, merged)
+    alt stock_after != stock_before
+        Txn->>Logs: INSERT change_type=edit_adjust<br/>qty_change=after-before（可正可负）<br/>reason="后台编辑酒品直接改库存"
+    else 库存未变
+        Note over Txn,Logs: 不写流水（只改了价格/简介等）
+    end
+    Txn-->>DB: flush
+    DB-->>Store: True
+    Store-->>App: True
+    App-->>Boss: 302 /admin/wines
+    end
+
+    %% ================= 幕五：毛利报表聚合（app 层，不下沉 store）=================
+    rect rgb(250, 250, 245)
+    Note over Boss,Sales: 幕五 · P0-10/P0-11 毛利报表（Q8：仅 admin，业务员不可见）
+    Boss->>App: GET /admin/profit?tab=wine
+    App->>App: if not session.get("admin") → 302 /admin/login
+    App->>Store: load_sales()
+    Store-->>App: list[dict]（含 cost_unit / cost_total，历史条目为 None）
+    App->>Store: load_data() / load_staff()
+    App->>App: _profit_agg() 单次遍历，同时喂三个 Tab 的桶
+    loop 每条 sale
+        App->>App: cost = dto.sale_cost(s)
+        alt cost is None（cost_unit 与 cost_total 均缺失）
+            App->>App: pending_cnt += 1；pending_revenue += s.total
+            Note right of App: ★ P0-11 严禁当 0<br/>单列"成本待补"，不进毛利分母分子
+        else 有成本快照
+            App->>App: by_wine[idx] += (total, cost)
+            App->>App: by_day[date10] += (total, cost)
+            App->>App: by_staff[sid] += (total, cost)
+            Note right of App: 退货冲减是负数 sale，<br/>total<0 且 cost_total<0，天然冲减
+        end
+    end
+    App->>App: profit = revenue - cost；margin = profit / revenue（revenue=0 时显示 —）
+    App-->>Boss: admin_profit.html<br/>顶部横幅：N 笔历史流水无成本未计入毛利（涉及营收 ¥X）<br/>三 Tab：按酒品 / 按时间30天日柱 / 按业务员
+    Note over App,Sales: ⛔ 毛利只算不落库（Q2）；<br/>⛔ 聚合逻辑留在 app 层，store 只负责取数
+    end

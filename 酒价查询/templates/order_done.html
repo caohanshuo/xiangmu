@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}下单成功{% endblock %}
+{% block body %}
+<div class="page-narrow" style="text-align:center;padding-top:40px;">
+  <div style="width:72px;height:72px;border-radius:50%;background:var(--green-soft);color:var(--green);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;">
+    <svg class="ico ico-stroke" viewBox="0 0 24 24" style="width:38px;height:38px;"><path d="M20 6L9 17l-5-5"/></svg>
+  </div>
+  <h1 style="font-size:22px;font-weight:700;margin-bottom:6px;">下单成功</h1>
+  <p style="color:var(--text-3);font-size:14px;margin-bottom:22px;">订单 #{{ order_id }} · 货到付款</p>
+
+  {% if assigned_staff %}
+  <div class="alert alert-success" style="text-align:left;margin-bottom:14px;">
+    已为您安排 {{ assigned_staff.name }}，负责 {{ assigned_staff.area }} 配送
+  </div>
+  {% else %}
+  <div class="alert alert-info" style="text-align:left;margin-bottom:14px;">
+    订单已进入调度队列，工作人员将尽快联系您
+  </div>
+  {% endif %}
+
+  <div class="card" style="text-align:left;margin-bottom:18px;">
+    {% for it in items %}
+    <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);">
+      <span>{{ it.wine_name }} <span style="color:var(--orange);font-size:12px;">{{ it.mode }}装</span></span>
+      <span style="font-weight:600;">×{{ it.qty }} · ¥{{ it.subtotal }}</span>
+    </div>
+    {% endfor %}
+    <div style="display:flex;justify-content:space-between;padding:10px 0 0;">
+      <span style="color:var(--text-2);">合计（共 {{ bottles }} 瓶）</span>
+      <span class="wine-price" style="font-size:19px;">¥{{ total }}</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;padding:8px 0 0;">
+      <span style="color:var(--text-2);">支付方式</span>
+      <span class="badge badge-pending">货到付款</span>
+    </div>
+    {% if remark %}
+    <div style="display:flex;justify-content:space-between;padding:8px 0 0;">
+      <span style="color:var(--text-2);">备注</span>
+      <span style="font-size:13px;">{{ remark }}</span>
+    </div>
+    {% endif %}
+  </div>
+
+  <a class="btn btn-primary btn-block" href="/customer/orders">查看订单进度</a>
+  <a class="btn btn-ghost btn-block" href="/" style="margin-top:10px;">继续逛逛</a>
+</div>
+<script>localStorage.removeItem('wine_cart');</script>
+{% endblock %}

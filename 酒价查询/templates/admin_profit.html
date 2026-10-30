@@ -1,0 +1,89 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'profit' %}
+{% block title %}毛利分析 · 管理后台{% endblock %}
+{% block page_title %}毛利分析{% endblock %}
+{% block content %}
+  <form method="get" class="card" style="margin-bottom:14px;">
+    <div class="filters">
+      <div class="field"><label>起始日</label><input type="date" name="date_from" value="{{ date_from }}"></div>
+      <div class="field"><label>结束日</label><input type="date" name="date_to" value="{{ date_to }}"></div>
+      <div class="acts">
+        <button class="btn btn-primary btn-sm" type="submit">查询</button>
+        <a class="btn btn-ghost btn-sm" href="/admin/profit">全部</a>
+      </div>
+    </div>
+    <div class="tabs" style="margin:14px 0 0;">
+      <a class="{% if preset == 'today' %}on{% endif %}" href="/admin/profit?preset=today">今日</a>
+      <a class="{% if preset == 'week' %}on{% endif %}" href="/admin/profit?preset=week">本周</a>
+      <a class="{% if preset == 'month' %}on{% endif %}" href="/admin/profit?preset=month">本月</a>
+    </div>
+  </form>
+
+  <div class="stats" style="margin-bottom:14px;">
+    <div class="stat"><div class="num">¥{{ '{:,}'.format(total.revenue) }}</div><div class="lbl">营收</div></div>
+    <div class="stat"><div class="num wine">¥{{ '{:,}'.format(total.cost) }}</div><div class="lbl">成本</div></div>
+    <div class="stat"><div class="num green">¥{{ '{:,}'.format(total.profit) }}</div><div class="lbl">毛利</div></div>
+    <div class="stat">
+      <div class="num orange">{% if total.margin is not none %}{{ total.margin }}%{% else %}—{% endif %}</div>
+      <div class="lbl">毛利率</div>
+    </div>
+  </div>
+
+  <div style="font-size:12px;color:var(--text-3);margin-bottom:12px;">营收口径：仅统计已收款订单（待配送 / 赊账不计入）；退货流水正负均已剔除。</div>
+
+  {% if total.pending_count %}
+  {# ⛔ 成本待补的流水绝不按 0 计入成本：那会让毛利率虚高到 100%。
+     它们被排除在毛利之外，只在这里单独披露，避免老板误读报表。 #}
+  <div class="note-pending">
+    ⚠️ 有 <b>{{ total.pending_count }}</b> 条销售记录缺少进价快照（营收
+    ¥{{ '{:,}'.format(total.pending_revenue) }}），<b>已排除在毛利计算之外</b>。<br>
+    上方毛利率 = 毛利 ÷ 可算成本的营收（¥{{ '{:,}'.format(total.costed_revenue) }}），
+    并非全部营收。请到「酒品 → 编辑」补齐进价，之后新产生的销售会自动带上成本。
+  </div>
+  {% endif %}
+
+  {% if rows %}
+  <div class="card table-scroll" style="padding:0;overflow:hidden;">
+    <table class="table">
+      <thead><tr><th>酒品</th><th>销量(瓶)</th><th>营收</th><th>成本</th><th>毛利</th><th>毛利率</th><th>成本待补</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td style="font-weight:600;">{{ r.name }}</td>
+          <td class="num">{{ r.bottles }}</td>
+          <td class="num">¥{{ '{:,}'.format(r.revenue) }}</td>
+          <td class="num">¥{{ '{:,}'.format(r.cost) }}</td>
+          <td class="{% if r.profit > 0 %}num-pos{% elif r.profit < 0 %}num-neg{% else %}num-mute{% endif %}">
+            ¥{{ '{:,}'.format(r.profit) }}
+          </td>
+          <td class="num">{% if r.margin is not none %}{{ r.margin }}%{% else %}<span class="num-mute">—</span>{% endif %}</td>
+          <td class="mini">
+            {% if r.pending_count %}{{ r.pending_count }} 条 / ¥{{ '{:,}'.format(r.pending_revenue) }}{% else %}—{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr style="background:#F7F8FA;font-weight:700;">
+          <td>合计（{{ total.sales_count }} 笔）</td>
+          <td class="num">{{ total.bottles }}</td>
+          <td class="num">¥{{ '{:,}'.format(total.revenue) }}</td>
+          <td class="num">¥{{ '{:,}'.format(total.cost) }}</td>
+          <td class="{% if total.profit > 0 %}num-pos{% elif total.profit < 0 %}num-neg{% else %}num-mute{% endif %}">
+            ¥{{ '{:,}'.format(total.profit) }}
+          </td>
+          <td class="num">{% if total.margin is not none %}{{ total.margin }}%{% else %}—{% endif %}</td>
+          <td class="mini">{% if total.pending_count %}{{ total.pending_count }} 条{% else %}—{% endif %}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  <div class="mini" style="margin-top:10px;line-height:1.7;">
+    · 成本按<b>销售发生当时</b>的进价快照锁定，事后改进价不会改写历史毛利。<br>
+    · 退货会同时冲减营收与成本（负数行），毛利自动回退。<br>
+    · 盘点与入库属于库存事实调整，<b>不进毛利</b>，可在「库存台账」查看。
+  </div>
+  {% else %}
+  <div class="empty"><div class="ico"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M4 20V4"/><path d="M4 20h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/></svg></div><div class="txt">该时间范围内没有销售记录</div></div>
+  {% endif %}
+{% endblock %}

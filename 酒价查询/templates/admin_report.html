@@ -1,0 +1,46 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'report' %}
+{% block title %}销售报表 · 管理后台{% endblock %}
+{% block page_title %}销售报表{% endblock %}
+{% block content %}
+  <div class="stats" style="margin-bottom:14px;">
+    <div class="stat"><div class="num green">¥{{ '{:,}'.format(total_revenue) }}</div><div class="lbl">总营收</div></div>
+    <div class="stat"><div class="num">¥{{ '{:,}'.format(today_revenue) }}</div><div class="lbl">今日营收</div></div>
+    <div class="stat"><div class="num wine">¥{{ '{:,}'.format(week_revenue) }}</div><div class="lbl">本周营收</div></div>
+    <div class="stat"><div class="num">¥{{ '{:,}'.format(month_revenue) }}</div><div class="lbl">本月营收</div></div>
+    <div class="stat"><div class="num red">¥{{ '{:,}'.format(receivable) }}</div><div class="lbl">应收账款</div></div>
+  </div>
+  <div style="font-size:12px;color:var(--text-3);margin:-8px 0 12px;">营收口径：仅统计已收款订单（待配送 / 赊账不计入）</div>
+
+  <div class="card">
+    <h2 style="font-size:15px;font-weight:600;margin-bottom:14px;">酒品销售排行 <span style="font-size:12px;color:var(--text-3);font-weight:400;">（共 {{ sales_count }} 笔销售）</span></h2>
+    {% if ranked|length == 0 %}
+      <div class="empty"><div class="txt">暂无销售数据</div></div>
+    {% else %}
+      {% for name, sale, i in ranked %}
+      <div class="rank-row">
+        <div class="rank-no">{{ loop.index }}</div>
+        <div style="width:120px;font-weight:600;font-size:14px;">{{ name }}</div>
+        <div class="rank-bar-track"><div class="rank-bar" style="width:{{ (sale / max_sale * 100)|round }}%;"></div></div>
+        <div style="width:90px;text-align:right;font-weight:600;color:var(--red);">¥{{ '{:,}'.format(sale) }}</div>
+      </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <h2 style="font-size:15px;font-weight:600;margin-bottom:14px;">业务员销售排行</h2>
+    {% if staff_ranked|length == 0 %}
+      <div class="empty"><div class="txt">暂无业务员销售记录<br><span style="font-size:12px;">在「登记销售」时选择经手业务员即可统计</span></div></div>
+    {% else %}
+      {% for name, amt in staff_ranked %}
+      <div class="rank-row">
+        <div class="rank-no">{{ loop.index }}</div>
+        <div style="width:120px;font-weight:600;font-size:14px;">{{ name }}</div>
+        <div class="rank-bar-track"><div class="rank-bar" style="width:{{ (amt / max_staff_sale * 100)|round }}%;"></div></div>
+        <div style="width:90px;text-align:right;font-weight:600;color:var(--green);">¥{{ '{:,}'.format(amt) }}</div>
+      </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+{% endblock %}

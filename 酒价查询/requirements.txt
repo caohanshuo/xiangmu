@@ -1,0 +1,29 @@
+# ===========================================================================
+# 酒类销售系统 · 生产依赖清单（版本已 pin 死，保证云服务器与本机环境一致）
+#
+# 本机验证环境： Python 3.13.14
+# 安装：  python -m pip install -r requirements.txt
+# 升级前请先在测试环境跑通全部 QA 脚本，勿直接在生产 pip install -U。
+# ===========================================================================
+
+# --- Web 框架与其直接依赖链（Flask 3.x 全家桶，缺一不可）--------------------
+Flask==3.1.3                 # Web 框架本体
+Werkzeug==3.1.8              # WSGI 工具库 / generate_password_hash / check_password_hash
+Jinja2==3.1.6                # 模板引擎（templates/*.html）
+MarkupSafe==3.0.3            # Jinja2 依赖，负责 HTML 转义（XSS 防护基石）
+itsdangerous==2.2.0          # session cookie 签名，依赖 SECRET_KEY
+click==8.4.2                 # Flask CLI 依赖
+blinker==1.9.0               # Flask 信号机制依赖
+
+# --- 业务依赖 --------------------------------------------------------------
+requests==2.34.2             # AI 问答（Kimi API）+ QA 走查脚本发 HTTP
+pypinyin==0.53.0             # 业务员账号自动生成：中文姓名→姓氏拼音全拼（账号/初始密码规则）
+
+# --- 存储层（SQLAlchemy 双模式：sqlite 本地 / mysql 生产，业务代码零改动）----
+SQLAlchemy==2.0.51           # ORM，数据库无关抽象层
+PyMySQL==1.2.0               # MySQL / MariaDB 纯 Python 驱动，免编译
+
+# --- 生产 WSGI 服务器（仅 Linux 云服务器需要，本机开发不装也能跑）-----------
+# 注意：gunicorn 不支持 Windows，本机 pip install 会失败属正常现象，
+#       它只在云服务器上由 start.sh 拉起。
+gunicorn>=21.2.0             # 生产 WSGI 服务器，替代 Flask 自带开发服务器

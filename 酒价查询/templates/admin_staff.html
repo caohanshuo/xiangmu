@@ -1,0 +1,33 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'staff' %}
+{% block title %}员工账号 · 管理后台{% endblock %}
+{% block page_title %}员工账号{% endblock %}
+{% block page_actions %}<a class="btn btn-primary btn-sm" href="/admin/staff/add">+ 添加员工</a>{% endblock %}
+{% block content %}
+  <div class="stack">
+    {% for s in staff %}
+    <div class="card" style="display:flex;align-items:center;gap:14px;">
+      <div class="wine-thumb" style="width:48px;height:48px;font-size:18px;">{{ s.name[0] }}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-weight:600;font-size:15px;">{{ s.name }} {% if not s.pw_hash %}<span class="badge badge-out">已停用</span>{% endif %}</div>
+        <div class="wine-meta">{{ s.area }} · {{ s.phone }}</div>
+        <div class="wine-meta">账号 <b>{{ s.username or '（未生成）' }}</b> · 初始密码＝姓氏拼音+666</div>
+      </div>
+      <div style="text-align:right;margin-right:14px;">
+        <div style="font-size:13px;font-weight:600;color:var(--green);">¥{{ '{:,}'.format(s.sales_amt) }}</div>
+        <div class="wine-meta">销售 {{ s.sales_qty }} 瓶</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:13px;font-weight:600;color:var(--red);">{{ s.total }} 单</div>
+        <div class="wine-meta">配送送达 {{ s.done }}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <a class="btn btn-ghost btn-sm" href="/admin/staff/{{ s.id }}/edit">编辑</a>
+        {% if s.pw_hash %}<form method="post" action="/admin/staff/{{ s.id }}/delete" style="display:inline;" onsubmit="return confirm('确认停用该员工账号？历史业绩仍会保留。')"><button class="btn btn-danger btn-sm" type="submit">停用</button></form>{% endif %}
+      </div>
+    </div>
+    {% else %}
+      <div class="empty"><div class="txt">暂无员工，点击右上角添加</div></div>
+    {% endfor %}
+  </div>
+{% endblock %}

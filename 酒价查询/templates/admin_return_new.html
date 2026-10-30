@@ -1,0 +1,36 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'orders' %}
+{% block title %}发起退换 · 订单#{{ o.order_id }}{% endblock %}
+{% block page_title %}发起退换货 <span class="mini">订单 #{{ o.order_id }}</span>{% endblock %}
+{% block page_actions %}<a class="btn btn-ghost btn-sm" href="/admin/orders">关闭</a>{% endblock %}
+{% block content %}
+<div class="page-narrow" style="padding:0;max-width:640px;">
+  <div class="card" style="margin-bottom:14px;">
+    {% for it in o["items"] %}
+    <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);">
+      <span>{{ it.wine_name }} <span style="color:var(--orange);font-size:12px;">{{ it.mode }}装</span></span>
+      <span style="font-weight:600;">×{{ it.qty }} · ¥{{ it.subtotal }}</span>
+    </div>
+    {% endfor %}
+    <div style="display:flex;justify-content:space-between;padding:8px 0 0;">
+      <span style="color:var(--text-2);">{{ o.customer }} · {{ o.phone }}</span>
+      <span class="wine-price" style="font-size:18px;">¥{{ o.total }}</span>
+    </div>
+  </div>
+
+  <form method="post" class="card">
+    <div class="field">
+      <label>退换类型</label>
+      <select name="type" required>
+        <option value="退货">退货（退款并回补库存）</option>
+        <option value="换货">换货（库存不变，仅记录）</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>原因说明</label>
+      <textarea name="reason" placeholder="如：破损 / 客户拒收 / 发错货 / 质量问题" required></textarea>
+    </div>
+    <button class="btn btn-danger btn-block">提交退换申请</button>
+  </form>
+</div>
+{% endblock %}

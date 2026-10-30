@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}客户登录 · 酒行通{% endblock %}
+{% block body %}
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="crest-wrap"><svg class="crest bottle"><use href="#ic-bottle"/></svg></div>
+    <h1 class="wordmark">酒行通商城</h1>
+    <p class="sub">客户登录</p>
+
+    <div style="display:flex;justify-content:center;margin-bottom:18px;">
+      <a href="/register" style="font-size:13px;color:var(--wine);font-weight:600;">还没有账号？立即注册 →</a>
+    </div>
+
+    <form method="post">
+      <div class="field">
+        <label for="loginPhone">手机号</label>
+        <input id="loginPhone" type="tel" name="phone" placeholder="请输入注册手机号" autocomplete="tel" autofocus inputmode="numeric">
+      </div>
+      <div class="field">
+        <label for="loginPass">登录密码</label>
+        <input id="loginPass" type="password" name="pass" placeholder="请输入登录密码" autocomplete="current-password">
+      </div>
+      {% if error %}<div class="alert alert-error" style="justify-content:center;">{{ error }}</div>{% endif %}
+      <button class="btn btn-primary btn-block">登录</button>
+    </form>
+
+    <p style="font-size:12px;color:var(--text-3);margin-top:10px;">请使用注册手机号 + 密码登录</p>
+
+    <p style="font-size:12px;color:var(--text-3);margin-top:18px;"><a href="/" style="color:var(--wine);">← 返回商城首页</a></p>
+  </div>
+</div>
+{% endblock %}

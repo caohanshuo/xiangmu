@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}客户注册 · 酒行通{% endblock %}
+{% block body %}
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="crest-wrap"><svg class="crest bottle"><use href="#ic-bottle"/></svg></div>
+    <h1 class="wordmark">注册客户账号</h1>
+    <p class="sub">独立账号 · 订单/地址/专属服务员</p>
+
+    <form method="post">
+      <div class="field"><input name="username" placeholder="设置用户名（登录用）" value="" style="text-align:center;"></div>
+      <div class="field"><input name="name" placeholder="您的称呼（如：张先生）" style="text-align:center;"></div>
+      <div class="field"><input name="phone" placeholder="手机号" style="text-align:center;"></div>
+      <div class="field">
+        <input name="district" style="text-align:center;" data-region placeholder="选择省市区或填写完整区域">
+      </div>
+      <div class="field"><input type="password" name="pass" placeholder="设置密码（至少 6 位）" style="text-align:center;"></div>
+      {% if error %}<div class="alert alert-error" style="justify-content:center;">{{ error }}</div>{% endif %}
+      <button class="btn btn-primary btn-block">注册并登录</button>
+    </form>
+
+    <p style="font-size:12px;color:var(--text-3);margin-top:18px;"><a href="/login" style="color:var(--wine);">已有账号？去登录 →</a></p>
+  </div>
+</div>
+{% endblock %}

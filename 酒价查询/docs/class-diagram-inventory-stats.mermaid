@@ -1,0 +1,117 @@
+classDiagram
+    class StoreFacade {
+        <<module · 零改动 · 只读>>
+        +CHANGE_TYPES tuple
+        +OUT_TYPES tuple
+        +CHANGE_TYPE_LABELS dict
+        +list_inventory_logs(wine_index, change_type, date_from, date_to, limit) list~dict~
+        +low_stock_wines() list~dict~
+        +load_data() list~dict~
+        +snapshot_cost_unit(cost_price) int|None
+        +cost_total_of(cost_unit, bottles) int|None
+        +stock_status(stock, safety_stock) str
+    }
+
+    class AggKernel {
+        <<app.py · 新增 · 纯函数无副作用>>
+        +DETAIL_LIMIT int$
+        +INOUT_GROUPS tuple$
+        +TYPE_DIR dict$
+        +PERIOD_PRESETS tuple$
+        +_stock_overview(wines, low) Overview
+        +_inout_summary(logs) InoutSummary
+        +_resolve_period(preset, date_from, date_to) tuple
+        +_build_qs_links(base_args, key, options) list~dict~
+        -_in_mode(change_type, mode) bool
+    }
+
+    class AdminInventoryRoute {
+        <<app.py · 修改>>
+        +admin_inventory() Response
+    }
+
+    class Overview {
+        <<dict · 区块A · 全局快照>>
+        +wine_count int
+        +total_bottles int
+        +total_value int
+        +pending_cost_count int
+        +pending_cost_bottles int
+        +health Health
+        +aroma_rows list~AromaRow~
+    }
+
+    class Health {
+        <<dict>>
+        +out int
+        +warn int
+        +normal int
+        +low_total int
+    }
+
+    class AromaRow {
+        <<dict>>
+        +aroma str
+        +wine_count int
+        +bottles int
+        +value int
+        +pct float
+    }
+
+    class InoutSummary {
+        <<dict · 区块C · 本期变动>>
+        +groups list~InoutGroup~
+        +in_bottles int
+        +in_count int
+        +out_bottles int
+        +out_count int
+        +adj_up_bottles int
+        +adj_down_bottles int
+        +adj_count int
+        +adj_net int
+        +net_change int
+        +total_count int
+    }
+
+    class InoutGroup {
+        <<dict>>
+        +key str
+        +label str
+        +icon str
+        +rows list~InoutRow~
+        +count int
+        +up_bottles int
+        +down_bottles int
+    }
+
+    class InoutRow {
+        <<dict>>
+        +type str
+        +label str
+        +dir str
+        +count int
+        +up_count int
+        +up_bottles int
+        +down_count int
+        +down_bottles int
+        +net int
+    }
+
+    class InventoryTemplate {
+        <<admin_inventory.html · 修改>>
+        +区块A 库存统计区 : 新增
+        +区块B 低库存看板 : 保留不改
+        +区块C 出入库管理区 : 新增
+        +区块D 变动流水明细 : 保留+增强
+    }
+
+    AdminInventoryRoute ..> StoreFacade : 只读调用
+    AdminInventoryRoute ..> AggKernel : 调用聚合
+    AggKernel ..> StoreFacade : 复用纯函数
+    AggKernel ..> Overview : 产出
+    AggKernel ..> InoutSummary : 产出
+    Overview *-- Health
+    Overview *-- AromaRow
+    InoutSummary *-- InoutGroup
+    InoutGroup *-- InoutRow
+    AdminInventoryRoute --> InventoryTemplate : render_template(context)

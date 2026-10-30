@@ -1,0 +1,66 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'inventory' %}
+{% block title %}库存盘点 · 管理后台{% endblock %}
+{% block page_title %}库存盘点{% endblock %}
+{% block page_actions %}<a class="btn btn-ghost btn-sm" href="/admin/inventory">关闭</a>{% endblock %}
+{% block content %}
+<div class="page-narrow" style="padding:0;max-width:720px;">
+  {% if msg %}<div class="alert alert-info"> {{ msg }}</div>{% endif %}
+  {% if err %}<div class="alert alert-error">⚠️ {{ err }}</div>{% endif %}
+
+  <form method="post" class="card">
+    <div class="field">
+      <label>选择酒品</label>
+      <select name="wine_index" required>
+        <option value="">— 请选择 —</option>
+        {# ★ value 必须是真实下标 opt.idx：下拉已过滤掉下架酒品，
+           用循环序号会把实盘数写到别的酒上（T4）。 #}
+        {% for opt in wine_opts %}
+        <option value="{{ opt.idx }}">{{ opt.name }}（账面 {{ opt.stock }} 瓶）</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label>实盘数量(瓶)</label>
+      <input type="number" name="actual" min="0" placeholder="实际数了多少瓶就填多少" required>
+    </div>
+    <div class="field">
+      <label>盘点备注(可选)</label>
+      <input name="reason" placeholder="如：月末盘点 / 破损核销">
+    </div>
+    <button class="btn btn-primary btn-block">确认盘点</button>
+  </form>
+
+  <div class="card" style="margin-top:14px;">
+    <div class="mini" style="line-height:1.8;">
+      · 盘点会把账面库存<b>直接改成实盘数</b>，差异记入库存流水，可随时追溯。<br>
+      · 账实相符时不会产生流水记录，避免零差异记录淹没台账。<br>
+      · 盘点属于库存事实修正，<b>不算销售、不影响营收与毛利</b>。
+    </div>
+  </div>
+
+  <h2 style="font-size:15px;font-weight:600;margin:18px 0 10px;">当前账面库存</h2>
+  <div class="card table-scroll" style="padding:0;overflow:hidden;">
+    <table class="table">
+      <thead><tr><th>酒品</th><th>账面库存</th><th>安全线</th><th>状态</th></tr></thead>
+      <tbody>
+      {% for opt in wine_opts %}
+        <tr class="{% if opt.status == '缺货' %}row-out{% elif opt.status == '预警' %}row-warn{% endif %}">
+          <td>{{ opt.name }}</td>
+          <td class="num">{{ opt.stock }}</td>
+          <td class="num">{% if opt.safety_stock %}{{ opt.safety_stock }}{% else %}<span class="num-mute">—</span>{% endif %}</td>
+          <td>
+            {% if opt.status == '缺货' %}<span class="badge badge-out">缺货</span>
+            {% elif opt.status == '预警' %}<span class="badge badge-low">预警</span>
+            {% else %}<span class="badge badge-in">正常</span>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      {% if not wine_opts %}
+        <tr><td colspan="4"><div class="empty" style="padding:30px 20px;"><div class="txt">暂无在售酒品</div></div></td></tr>
+      {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

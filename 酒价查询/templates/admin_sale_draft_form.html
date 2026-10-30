@@ -1,0 +1,58 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'drafts' %}
+{% block title %}登记销售 · {{ w.name }}{% endblock %}
+{% block page_title %}登记销售 <span class="mini">{{ w.name }}</span>{% endblock %}
+{% block page_actions %}<a class="btn btn-ghost btn-sm" href="{{ back_url }}">关闭</a>{% endblock %}
+{% block content %}
+<div class="page-narrow" style="padding:0;max-width:640px;">
+  <div class="card" style="display:flex;gap:14px;align-items:center;margin-bottom:14px;">
+    <div class="wine-thumb">
+      {% if w.img and w.img.startswith('http') %}<img src="{{ w.img }}" style="width:100%;height:100%;border-radius:12px;object-fit:cover;">{% else %}{{ w.name[0] }}{% endif %}
+    </div>
+    <div>
+      <div style="font-size:16px;font-weight:700;">{{ w.name }}</div>
+      <div class="wine-price" style="font-size:20px;margin-top:2px;">¥{{ w.price }} <span class="unit">/ 瓶</span></div>
+      <div class="wine-meta">当前库存 {{ w.stock }} 瓶</div>
+    </div>
+  </div>
+
+  {% if w.stock <= 0 %}
+  <div class="alert alert-error">⚠️ 该酒品当前无库存，登记后对方确认时会因库存不足而失败，请先入库。</div>
+  {% elif w.get('safety_stock') and w.stock <= w.safety_stock %}
+  <div class="note-pending">⚠️ 该酒品库存已低于安全线（{{ w.stock }}/{{ w.safety_stock }} 瓶），建议尽快补货。</div>
+  {% endif %}
+
+  {% if error %}<div style="background:var(--red);color:#fff;padding:10px 14px;border-radius:10px;margin-bottom:12px;font-size:13px;">{{ error }}</div>{% endif %}
+
+  <form method="post" class="card">
+    <div class="field">
+      <label>销售数量</label>
+      <input type="number" name="quantity" min="1" max="{{ w.stock }}" value="1" required>
+      <div class="wine-meta" style="margin-top:4px;">登记时<b>不会立刻扣库存</b>，对方确认后才扣减；期间若库存被其他单占用，确认会失败。</div>
+    </div>
+
+    {% if role == 'admin' %}
+    <div class="field">
+      <label>经手业务员（业绩归属 · 必选）</label>
+      <select name="staff_id" required>
+        <option value="">— 请选择经手业务员（必选）—</option>
+        {% for s in staff %}
+        <option value="{{ s.id }}" {% if sel_staff_id and s.id == sel_staff_id %}selected{% endif %}>{{ s.name }}（{{ s.area }}）</option>
+        {% endfor %}
+      </select>
+      <div class="wine-meta" style="margin-top:4px;">未指定归属的登记业务员无法确认，只能由老板改派。</div>
+    </div>
+    {% endif %}
+
+    <h3 style="font-size:14px;margin:14px 0 4px;">客户信息</h3>
+    <div class="wine-meta" style="margin-bottom:8px;">提交后由{% if role=='admin' %}业务员{% else %}老板{% endif %}确认才生效；客户手机若已注册将自动关联其账号。</div>
+    <div class="field"><label>客户姓名</label><input type="text" name="customer_name" placeholder="如：张先生" required></div>
+    <div class="field"><label>客户手机</label><input type="tel" name="customer_phone" placeholder="11 位手机号" required></div>
+    <div class="field"><label>所属片区</label><input type="text" name="customer_district" data-region placeholder="如：广东省 / 广州市 / 天河区"></div>
+    <div class="field"><label>收货地址</label><input type="text" name="customer_address" placeholder="详细地址"></div>
+    <div class="field"><label>备注</label><input type="text" name="customer_remark" placeholder="可选"></div>
+
+    <button class="btn btn-primary btn-block">提交登记（待对方确认）</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block body_class %}admin admin-shell{% endblock %}
+{% block body %}
+{# ════════════ 老板后台统一骨架：左侧分组导航 + 顶栏 + 内容区 ════════════
+   用法：{% extends "admin_base.html" %}
+         {% set active_nav = 'wines' %}
+         {% block page_title %}酒品管理{% endblock %}
+         {% block page_actions %}<a class="btn btn-primary btn-sm">...</a>{% endblock %}
+         {% block content %}...{% endblock %} #}
+<div class="ashell">
+  <aside class="aside" id="aside">
+    <div class="aside-brand">
+      <svg class="aside-logo" viewBox="0 0 24 24"><path d="M9 2h6v4l3 4.5V20a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-9.5L9 6V2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9 2h6v2H9z" fill="currentColor"/></svg>
+      <div>
+        <div class="aside-name">{{ current_shop_name }}</div>
+        <div class="aside-sub">管理后台 · {{ current_shop_slug }}</div>
+      </div>
+    </div>
+    <nav class="aside-nav">
+      <div class="aside-group">经营</div>
+      <a href="/admin" class="{% if active_nav == 'dashboard' %}on{% endif %}"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>工作台</a>
+      <a href="/admin/report" class="{% if active_nav == 'report' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-6 4 3 5-8"/></svg>销售报表</a>
+      <a href="/admin/profit" class="{% if active_nav == 'profit' %}on{% endif %}"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 8l4 5 4-5M12 13v5M9 15h6"/></svg>毛利分析</a>
+
+      <div class="aside-group">商品</div>
+      <a href="/admin/wines" class="{% if active_nav == 'wines' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M10 3h4v4l2 3v11H8V10l2-3V3z"/><path d="M9 3h6"/></svg>酒品管理</a>
+      <a href="/admin/inventory" class="{% if active_nav == 'inventory' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4V7z"/><path d="M3 7l9 4 9-4"/><path d="M12 11v10"/></svg>库存台账</a>
+      <a href="/admin/categories" class="{% if active_nav == 'categories' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M3 3h8l10 10-8 8L3 11V3z"/><circle cx="8" cy="8" r="1.5"/></svg>品类管理</a>
+
+      <div class="aside-group">交易</div>
+      <a href="/admin/orders" class="{% if active_nav == 'orders' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>订单管理</a>
+      <a href="/admin/returns" class="{% if active_nav == 'returns' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>退换货</a>
+      <a href="/sale/drafts" class="{% if active_nav == 'drafts' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>销售登记</a>
+
+      <div class="aside-group">管理</div>
+      <a href="/admin/staff" class="{% if active_nav == 'staff' %}on{% endif %}"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5a3.5 3.5 0 0 1 0 6.6"/><path d="M17.5 14.5a6.5 6.5 0 0 1 4 5.5"/></svg>员工账号</a>
+      <a href="/admin/messages" class="{% if active_nav == 'messages' %}on{% endif %}"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.4 0-2.7-.3-3.8-.9L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5z"/></svg>客户留言</a>
+      <a href="/admin/account" class="{% if active_nav == 'account' %}on{% endif %}"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>店铺与账号</a>
+    </nav>
+    <div class="aside-foot">
+      <a href="/logout"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>退出登录</a>
+    </div>
+  </aside>
+  <div class="aside-mask" onclick="document.body.classList.remove('aside-open')"></div>
+
+  <div class="amain">
+    <header class="aheader">
+      <button type="button" class="aburger" aria-label="打开菜单" onclick="document.body.classList.add('aside-open')"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <div class="aheader-title">{% block page_title %}{% endblock %}</div>
+      <div class="system-state"><span></span>经营数据实时更新</div>
+      <div class="aheader-actions">{% block page_actions %}{% endblock %}</div>
+    </header>
+    <div class="acontent">
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% block title %}购物车 · 结算{% endblock %}
+{% block body %}
+<div class="page cart-page pb-nav">
+  <div class="topbar">
+    <div class="brand"><div class="logo"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 4h2l2.4 12.2a2 2 0 0 0 2 1.8h8.6a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg></div><div><div class="title">购物车</div><div class="sub">货到付款 · 同城配送</div></div></div>
+    <a href="/" style="color:var(--wine);font-size:13px;font-weight:600;">继续选购</a>
+  </div>
+
+  <div class="checkout-steps" aria-label="结算流程"><span class="on"><b>1</b>确认商品</span><i></i><span><b>2</b>填写配送</span><i></i><span><b>3</b>货到付款</span></div>
+  <div class="cart-layout">
+  <section class="cart-products"><div id="cartArea"></div>
+    <div id="emptyRecommend" style="display:none;">
+      <div class="section-title"><h2>大家常买</h2><span class="count">现货推荐</span></div>
+      <div class="recommend-grid">
+      {% for r in recommendations %}{% set w = r.w %}
+        <a class="recommend-card" href="/wine/{{ r.idx }}"><div class="recommend-visual"><div class="product-packshot"><svg class="bottle"><use href="#ic-bottle"/></svg><span>{{ w.name[:2] }}</span></div></div><strong>{{ w.name }}</strong><small>{{ w.aroma }} · {{ w.abv }}</small><b>¥{{ w.price }}</b></a>
+      {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <aside id="checkoutArea" class="checkout-panel" style="display:none;">
+    <div class="alert alert-info" id="loginHint" style="display:none;"><span class="txt"></span></div>
+    <div class="card" style="margin-top:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h2 style="font-size:15px;font-weight:600;">合计</h2>
+        <div class="wine-price" style="font-size:22px;" id="grandTotal">¥0</div>
+      </div>
+      <div class="wine-meta" id="grandBottles"></div>
+    </div>
+
+    <div class="card" id="addrBook" style="display:none;margin-top:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 style="font-size:15px;font-weight:600;">选择收货地址</h2>
+        <div>
+          <a href="javascript:void(0)" onclick="openAddrForm()" style="color:var(--wine);font-size:13px;font-weight:600;margin-right:12px;">+ 新增</a>
+          <a href="/customer/addresses" style="color:var(--wine);font-size:13px;font-weight:600;">管理</a>
+        </div>
+      </div>
+      <div id="addrList"></div>
+      <div id="addrEmpty" style="display:none;font-size:13px;color:var(--text-2);padding:4px 0 8px;">还没有保存的地址，点击下方「新增地址」即可。</div>
+      <div id="addrForm" style="display:none;border-top:1px solid var(--line);margin-top:10px;padding-top:14px;">
+        <div class="field"><label>收货人</label><input id="na_name" placeholder="姓名"></div>
+        <div class="field"><label>联系电话</label><input id="na_phone" type="tel" placeholder="手机号"></div>
+        <div class="field"><label>配送区域</label>
+          <input id="na_district" data-region placeholder="选择省市区或填写完整区域">
+        </div>
+        <div class="field"><label>详细地址</label><input id="na_detail" placeholder="街道、门牌号"></div>
+        <div class="field"><label>标签</label><input id="na_tag" value="家" placeholder="家/公司/学校"></div>
+        <div id="naErr" class="alert alert-error" style="display:none;"></div>
+        <div style="display:flex;gap:10px;margin-top:4px;">
+          <button type="button" class="btn btn-primary" style="flex:1;" onclick="submitNewAddr()">保存并使用</button>
+          <button type="button" class="btn btn-ghost" style="flex:1;" onclick="closeAddrForm()">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <form method="post" action="/order/create" class="card" style="margin-top:12px;" onsubmit="return prepareSubmit()">
+      <input type="hidden" name="items" id="itemsField">
+      <input type="hidden" name="address_id" id="addressIdField">
+      <h2 style="font-size:15px;font-weight:600;margin-bottom:12px;">收货信息</h2>
+      <div class="field"><label>收货人</label><input name="customer" placeholder="姓名" required></div>
+      <div class="field"><label>联系电话</label><input type="tel" name="phone" placeholder="手机号" required></div>
+      <div class="field"><label>配送区域</label>
+        <input name="district" required data-region placeholder="选择省市区或填写完整区域">
+      </div>
+      <div class="field"><label>详细地址</label><input name="address" placeholder="街道、门牌号" required></div>
+      <div class="field"><label>订单备注（选填）</label><input name="remark" placeholder="如：放门口 / 晚上6点后送 / 要发票"></div>
+      <div class="alert alert-info">本店支持<b>货到付款</b>，收货时付给配送员即可。</div>
+      <button class="btn btn-primary btn-block">提交订单</button>
+    </form>
+  </aside>
+  </div>
+</div>
+
+<div class="bottom-nav">
+  <a href="/"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>首页</a>
+  <a class="active" href="/cart"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 4h2l2.4 12.2a2 2 0 0 0 2 1.8h8.6a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>购物车<span class="cart-badge" id="cartBadge" style="display:none;"></span></a>
+  <a href="/customer"><svg class="ico ico-stroke" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>我的</a>
+</div>
+
+<style>
+.cart-item{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:10px;box-shadow:var(--shadow);display:flex;gap:12px;}
+.cart-thumb{width:54px;height:54px;border-radius:12px;background:var(--green-50);color:var(--green);display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex-shrink:0;overflow:hidden;}
+.cart-thumb img{width:100%;height:100%;object-fit:cover;}
+.cart-info{flex:1;min-width:0;}
+.cart-name{font-size:15px;font-weight:600;}
+.cart-mode{font-size:12px;color:var(--orange);font-weight:600;margin-top:2px;}
+.cart-price{font-size:16px;font-weight:700;color:var(--red);margin-top:4px;}
+.cart-ops{display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;}
+.qty-ctrl{display:flex;align-items:center;gap:10px;}
+.qty-btn{width:26px;height:26px;border-radius:50%;border:1px solid var(--line-2);background:#fff;font-size:16px;cursor:pointer;line-height:1;color:var(--text);}
+.qty-num{font-size:15px;font-weight:600;min-width:22px;text-align:center;}
+.rm{font-size:12px;color:var(--text-3);cursor:pointer;}
+.rm:hover{color:var(--red);}
+.cart-badge{position:absolute;top:2px;right:calc(50% - 22px);background:var(--red);color:#fff;font-size:10px;min-width:16px;height:16px;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+.addr-card{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;cursor:pointer;background:#fff;transition:.15s;}
+.addr-card.sel{border-color:var(--wine);background:var(--green-50);box-shadow:0 0 0 2px rgba(31,107,79,.15);}
+.addr-card input[type=radio]{margin-top:3px;accent-color:var(--wine);flex-shrink:0;}
+.addr-main{flex:1;min-width:0;}
+.addr-name{font-size:14px;font-weight:600;color:var(--text);}
+.addr-detail{font-size:13px;color:var(--text-2);margin-top:3px;line-height:1.45;}
+.badge{display:inline-block;font-size:11px;padding:1px 7px;border-radius:8px;background:var(--line-2);color:var(--text-2);margin-left:4px;font-weight:500;vertical-align:middle;}
+.badge-green{background:var(--green-50);color:var(--green);}
+</style>
+
+<script>
+var WINES = {{ wines_json|safe }};
+var WINES_BY_INDEX = WINES.reduce(function(map, wine){ map[wine.index] = wine; return map; }, {});
+var CUST = {{ cust_json|safe }};
+function getCart(){ try{ return JSON.parse(localStorage.getItem('wine_cart')||'[]'); }catch(e){ return []; } }
+function saveCart(c){ localStorage.setItem('wine_cart', JSON.stringify(c)); updateBadge(); }
+function updateBadge(){
+  var n = getCart().reduce(function(s,i){return s+i.qty;},0);
+  document.querySelectorAll('.cart-badge').forEach(function(b){
+    if(n>0){ b.style.display='flex'; b.textContent=n>99?'99+':n; } else { b.style.display='none'; }
+  });
+}
+function fmt(n){ return '¥' + n.toLocaleString(); }
+
+function renderCart(){
+  var cart = getCart();
+  var area = document.getElementById('cartArea');
+  var checkout = document.getElementById('checkoutArea');
+  var layout = document.querySelector('.cart-layout');
+  if(cart.length===0){
+    layout.classList.remove('has-cart'); layout.style.gridTemplateColumns='1fr';
+    checkout.style.display='none';
+    document.getElementById('emptyRecommend').style.display='block';
+    area.innerHTML = '<div class="empty cart-empty"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 4h2l2.4 12.2a2 2 0 0 0 2 1.8h8.6a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg><div class="txt"><strong>购物车还是空的</strong><small>先挑几款好酒，提交后由专人同城配送</small><a class="btn btn-primary" href="/">开始选购</a></div></div>';
+    return;
+  }
+  layout.classList.add('has-cart');
+  layout.style.gridTemplateColumns=window.matchMedia('(min-width:901px)').matches ? 'minmax(0,1.25fr) minmax(360px,.75fr)' : '1fr';
+  document.getElementById('emptyRecommend').style.display='none';
+  checkout.style.display='block';
+  var html=''; var total=0; var bottles=0;
+  cart.forEach(function(it, ci){
+    var w = WINES_BY_INDEX[it.index]; if(!w) return;
+    var unit = it.mode==='箱' ? w.box_price : w.price;
+    var per = it.mode==='箱' ? w.box_qty : 1;
+    var sub = unit*it.qty; total+=sub; bottles+=per*it.qty;
+    var thumb = (w.img && w.img.indexOf('http')===0) ? '<img src="'+w.img+'">' : '<svg class="bottle" style="width:30px;height:54px;"><use href="#ic-bottle"/></svg>';
+    html += '<div class="cart-item">'
+      + '<div class="cart-thumb">'+thumb+'</div>'
+      + '<div class="cart-info"><div class="cart-name">'+w.name+'</div>'
+      + '<div class="cart-mode">'+it.mode+'装'+(it.mode==='箱'?('（'+w.box_qty+'瓶/箱）'):'')+'</div>'
+      + '<div class="cart-price">'+fmt(sub)+'</div></div>'
+      + '<div class="cart-ops">'
+      + '<span class="rm" onclick="removeItem('+ci+')">删除</span>'
+      + '<div class="qty-ctrl"><button class="qty-btn" onclick="chgQty('+ci+',-1)">−</button><span class="qty-num">'+it.qty+'</span><button class="qty-btn" onclick="chgQty('+ci+',1)">＋</button></div>'
+      + '</div></div>';
+  });
+  area.innerHTML = html;
+  document.getElementById('grandTotal').textContent = fmt(total);
+  document.getElementById('grandBottles').textContent = '共 '+bottles+' 瓶 · '+cart.length+' 种商品';
+}
+function chgQty(ci, d){
+  var cart = getCart(); var it = cart[ci]; var w = WINES_BY_INDEX[it.index];
+  var per = it.mode==='箱'? w.box_qty : 1;
+  var nq = it.qty + d;
+  if(nq < 1){ removeItem(ci); return; }
+  if(per*nq > w.stock){ alert('库存不足，仅剩 '+w.stock+' 瓶'); return; }
+  it.qty = nq; saveCart(cart); renderCart();
+}
+function removeItem(ci){ var cart=getCart(); cart.splice(ci,1); saveCart(cart); renderCart(); }
+function prepareSubmit(){
+  var cart = getCart();
+  if(cart.length===0){ alert('购物车为空'); return false; }
+  // 未登录引导去登录页，携带 next 回到购物车；后端亦拦截未登录下单（401）
+  if(!CUST){ window.location.href = '/login?next=/cart'; return false; }
+  document.getElementById('itemsField').value = JSON.stringify(cart);
+  return true;
+}
+function prefillCustomer(){
+  if(!CUST) return;
+  renderAddrBook();
+  var hint = document.getElementById('loginHint');
+  if(hint){
+    hint.style.display='flex';
+    var hasAddr = CUST.addresses && CUST.addresses.length;
+    hint.querySelector('.txt').textContent = hasAddr
+      ? '已登录为 '+CUST.name+'，请选择或确认收货地址'
+      : '已登录为 '+CUST.name+'，可在「我的」中保存常用地址';
+  }
+}
+function esc(s){
+  s = (s==null?'':String(s));
+  return s.replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; });
+}
+function renderAddrBook(){
+  if(!CUST) return;                       // 游客不显示
+  var box = document.getElementById('addrBook');
+  var list = document.getElementById('addrList');
+  var empty = document.getElementById('addrEmpty');
+  box.style.display='block';
+  if(!CUST.addresses || !CUST.addresses.length){
+    list.innerHTML=''; empty.style.display='block'; return;
+  }
+  empty.style.display='none';
+  list.innerHTML = CUST.addresses.map(function(a){
+    var tag = a.tag ? ' <span class="badge">'+esc(a.tag)+'</span>' : '';
+    var def = a.is_default ? ' <span class="badge badge-green">默认</span>' : '';
+    return '<label class="addr-card" data-id="'+a.id+'">'
+      + '<input type="radio" name="addrpick" value="'+a.id+'" onchange="applyAddr('+a.id+')">'
+      + '<div class="addr-main"><div class="addr-name">'+esc(a.name)+' '+esc(a.phone)+tag+def+'</div>'
+      + '<div class="addr-detail">'+esc(a.district)+' '+esc(a.detail)+'</div></div>'
+      + '</label>';
+  }).join('');
+  var dflt = CUST.addresses.find(function(a){return a.is_default;}) || CUST.addresses[0];
+  // 自动选中默认地址并回填表单
+  var radio = document.querySelector('input[name="addrpick"][value="'+dflt.id+'"]');
+  if(radio){ radio.checked = true; }
+  applyAddr(dflt.id);
+}
+function openAddrForm(){
+  document.getElementById('addrForm').style.display='block';
+  document.getElementById('naErr').style.display='none';
+}
+function closeAddrForm(){
+  document.getElementById('addrForm').style.display='none';
+  document.getElementById('naErr').style.display='none';
+}
+function submitNewAddr(){
+  var data = new URLSearchParams();
+  data.set('name', document.getElementById('na_name').value.trim());
+  data.set('phone', document.getElementById('na_phone').value.trim());
+  data.set('district', document.getElementById('na_district').value);
+  data.set('detail', document.getElementById('na_detail').value.trim());
+  data.set('tag', document.getElementById('na_tag').value.trim() || '家');
+  var err = document.getElementById('naErr');
+  if(!data.get('name') || !data.get('phone') || !data.get('district') || !data.get('detail')){
+    err.textContent='请完整填写收货人、电话、区域和详细地址'; err.style.display='flex'; return;
+  }
+  fetch('/customer/address/api/add', {
+    method:'POST',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body: data.toString()
+  }).then(function(r){ return r.json(); }).then(function(res){
+    if(res.ok){
+      CUST.addresses.push(res.address);
+      // 清空表单
+      ['na_name','na_phone','na_detail','na_tag'].forEach(function(id){ document.getElementById(id).value=''; });
+      document.getElementById('na_district').value='';
+      document.getElementById('na_district').dispatchEvent(new Event('change'));
+      closeAddrForm();
+      renderAddrBook();
+      // 自动选中并应用新地址
+      var radio = document.querySelector('input[name="addrpick"][value="'+res.address.id+'"]');
+      if(radio){ radio.checked = true; applyAddr(res.address.id); }
+    } else {
+      err.textContent = res.error || '保存失败，请重试'; err.style.display='flex';
+    }
+  }).catch(function(){
+    err.textContent='网络错误，请重试'; err.style.display='flex';
+  });
+}
+function applyAddr(id){
+  if(!CUST || !CUST.addresses) return;
+  var a = CUST.addresses.find(function(x){return x.id===id;});
+  if(!a) return;
+  var set = function(n,v){ var el=document.querySelector('[name="'+n+'"]'); if(el) { el.value=v; el.dispatchEvent(new Event('change')); } };
+  set('customer', a.name || CUST.name || '');
+  set('phone', a.phone || CUST.phone || '');
+  set('district', a.district || '');
+  set('address', a.detail || '');
+  var f = document.getElementById('addressIdField'); if(f) f.value = id;
+  document.querySelectorAll('.addr-card').forEach(function(card){
+    card.classList.toggle('sel', String(card.getAttribute('data-id'))===String(id));
+  });
+}
+renderCart(); updateBadge(); prefillCustomer();
+</script>
+{% endblock %}

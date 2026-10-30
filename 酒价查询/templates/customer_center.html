@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}我的 · 酒行通{% endblock %}
+{% block body %}
+<div class="page pb-nav">
+  <div class="topbar">
+    <div class="brand"><div class="logo"><svg class="bottle" style="width:18px;height:32px;"><use href="#ic-bottle"/></svg></div><div><div class="title">我的</div><div class="sub">{{ current_shop_name }} · 会员中心</div></div></div>
+    <a href="/" style="color:var(--wine);font-size:13px;font-weight:600;">← 商城</a>
+  </div>
+
+  <div class="card" style="margin-top:14px;display:flex;align-items:center;gap:14px;">
+    <div class="wine-thumb" style="width:54px;height:54px;font-size:22px;border-radius:14px;">{{ c.name[0] }}</div>
+    <div style="flex:1;min-width:0;">
+      <div style="font-size:17px;font-weight:700;">{{ c.name }}</div>
+      <div style="font-size:12px;color:var(--text-3);margin-top:2px;">{{ c.phone }}{% if c.district %} · {{ c.district }}{% endif %}</div>
+    </div>
+  </div>
+
+  <div class="stats" style="margin-top:14px;">
+    <div class="stat"><div class="num wine">{{ order_count }}</div><div class="lbl">历史订单</div></div>
+    <div class="stat"><div class="num green">{{ addr_count }}</div><div class="lbl">配送地址</div></div>
+    <div class="stat"><div class="num orange">1</div><div class="lbl">专属服务员</div></div>
+  </div>
+
+  <div class="stack" style="margin-top:16px;">
+    <a class="card card-hover" href="/customer/orders" style="display:flex;align-items:center;justify-content:space-between;text-decoration:none;">
+      <span style="font-weight:600;">我的订单</span><span style="color:var(--text-3);">{{ order_count }} 笔 ›</span>
+    </a>
+    <a class="card card-hover" href="/customer/addresses" style="display:flex;align-items:center;justify-content:space-between;text-decoration:none;">
+      <span style="font-weight:600;">配送地址</span><span style="color:var(--text-3);">{{ addr_count }} 个 ›</span>
+    </a>
+    <a class="card card-hover" href="/customer/contact" style="display:flex;align-items:center;justify-content:space-between;text-decoration:none;">
+      <span style="font-weight:600;">联系片区服务员</span><span style="color:var(--text-3);">{% if my_staff %}{{ my_staff.name }}{% else %}未匹配{% endif %} ›</span>
+    </a>
+  </div>
+
+  <a href="/logout" class="btn btn-ghost btn-block" style="margin-top:18px;">退出登录</a>
+</div>
+
+<div class="bottom-nav">
+  <a href="/"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>首页</a>
+  <a href="/cart" style="position:relative;"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 4h2l2.4 12.2a2 2 0 0 0 2 1.8h8.6a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>购物车<span class="cart-badge" id="cartBadge" style="display:none;"></span></a>
+  <a class="active" href="/customer"><svg class="ico ico-stroke" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>我的</a>
+</div>
+
+<script>
+function updateBadge(){
+  var n=0; try{ JSON.parse(localStorage.getItem('wine_cart')||'[]').forEach(function(i){n+=i.qty;}); }catch(e){}
+  var b=document.getElementById('cartBadge');
+  if(n>0){b.style.display='flex';b.textContent=n>99?'99+':n;}else{b.style.display='none';}
+}
+updateBadge();
+</script>
+{% endblock %}

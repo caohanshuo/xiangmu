@@ -1,0 +1,73 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'wines' %}
+{% block title %}{% if wine %}编辑酒品{% else %}添加酒品{% endif %} · 管理后台{% endblock %}
+{% block page_title %}{% if wine %}编辑酒品{% else %}添加酒品{% endif %}{% endblock %}
+{% block page_actions %}<a class="btn btn-ghost btn-sm" href="/admin/wines">关闭</a>{% endblock %}
+{% block content %}
+<div class="page-narrow" style="padding:0;max-width:640px;">
+  <form method="post" class="card">
+    <div class="field">
+      <label>酒品名称</label>
+      <input name="name" value="{{ wine.name if wine else '' }}" placeholder="如：飞天茅台 53°" required>
+    </div>
+    <div style="display:flex;gap:12px;">
+      <div class="field" style="flex:1;"><label>整瓶价(元)</label><input type="number" name="price" value="{{ wine.price if wine else '' }}" required></div>
+      <div class="field" style="flex:1;"><label>库存(瓶)</label><input type="number" name="stock" value="{{ wine.stock if wine else '' }}" required></div>
+    </div>
+    <div style="display:flex;gap:12px;">
+      <div class="field" style="flex:1;"><label>整箱价(元, 0=不支持)</label><input type="number" name="box_price" value="{{ wine.box_price if wine and wine.box_price else '' }}" placeholder="如：8500"></div>
+      <div class="field" style="flex:1;"><label>每箱瓶数</label><input type="number" name="box_qty" value="{{ wine.box_qty if wine and wine.box_qty else '' }}" placeholder="如：6"></div>
+    </div>
+    {# 进价 / 安全库存：P0 新增。进价只在「销售发生的那一刻」被快照进流水，
+       改这里不会回算历史订单的成本，属于对未来生效。 #}
+    <div style="display:flex;gap:12px;">
+      <div class="field" style="flex:1;">
+        <label>进价(元/瓶)</label>
+        <input type="number" name="cost_price" value="{{ wine.cost_price if wine and wine.cost_price else '' }}" placeholder="用于算毛利，留空=未维护">
+      </div>
+      <div class="field" style="flex:1;">
+        <label>安全库存(瓶)</label>
+        <input type="number" name="safety_stock" value="{{ wine.safety_stock if wine and wine.safety_stock else '' }}" placeholder="低于此数提醒补货，0=不提醒">
+      </div>
+    </div>
+    <div class="mini" style="margin:-6px 0 14px;">
+      改进价只影响之后发生的销售，已成交订单的成本按当时快照锁定，不会被改写。
+    </div>
+    <div style="display:flex;gap:12px;">
+      <div class="field" style="flex:1;"><label>香型</label><input name="aroma" value="{{ wine.aroma if wine else '' }}" placeholder="如：酱香型"></div>
+      <div class="field" style="flex:1;"><label>酒精度</label><input name="abv" value="{{ wine.abv if wine else '' }}" placeholder="如：53%vol"></div>
+    </div>
+    <div class="field">
+      <label>品类</label>
+      <select name="category">
+        <option value="">未分类</option>
+        {% set cur = wine.category if wine else '' %}
+        {% for c in categories %}
+        <option value="{{ c.name }}" {% if cur == c.name %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+        {% if cur and cur not in categories|map(attribute='name') %}
+        <option value="{{ cur }}" selected>{{ cur }}（未在品类列表）</option>
+        {% endif %}
+      </select>
+      <div class="mini" style="margin-top:6px;">在「<a href="/admin/categories">品类管理</a>」中可自由增删品类</div>
+    </div>
+    <div style="display:flex;gap:12px;">
+      <div class="field" style="flex:1;"><label>产地</label><input name="origin" value="{{ wine.origin if wine else '' }}" placeholder="如：贵州仁怀"></div>
+      <div class="field" style="flex:1;"><label>净含量</label><input name="volume" value="{{ wine.volume if wine else '' }}" placeholder="如：500ml"></div>
+    </div>
+    <div class="field">
+      <label>图片链接(可选)</label>
+      <input name="img" value="{{ wine.img if wine and wine.img and wine.img.startswith('http') else '' }}" placeholder="留空则自动生成首字头像">
+    </div>
+    <div class="field">
+      <label>简介</label>
+      <textarea name="desc" placeholder="酒品介绍">{{ wine.desc if wine else '' }}</textarea>
+    </div>
+    <div class="field">
+      <label>主题色</label>
+      <input type="color" name="color" value="{{ wine.color if wine else '#7A1F2B' }}" style="height:44px;padding:4px;">
+    </div>
+    <button class="btn btn-primary btn-block">保存</button>
+  </form>
+</div>
+{% endblock %}

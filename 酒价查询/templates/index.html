@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}酒行通 · {{ current_shop_name }}{% endblock %}
+{% block body %}
+<div class="page pb-nav">
+  <div class="store-head">
+    <div><div class="store-kicker">同城酒水零售</div><div class="store-name">{{ current_shop_name }}</div></div>
+    <div class="store-actions"><a class="store-account" href="/cart">购物车 <span id="headCartCount"></span></a><a class="store-account" href="/customer">账户与订单</a></div>
+  </div>
+  <div class="home-intro">
+    <div class="hero">
+      <h1>臻选佳酿 · 价实货真</h1>
+      <div class="hero-rule"></div>
+      <p>名优白酒一站购齐，货到付款，专人配送</p>
+      <span class="hero-pill">正品保障 · 同城直达</span>
+    </div>
+
+    <div class="trust-strip" aria-label="服务保障">
+      <div class="trust-title">安心购酒</div>
+      <span><b>正</b><span><strong>品质保障</strong><small>正规渠道，品质可溯</small></span></span>
+      <span><b>快</b><span><strong>同城配送</strong><small>专人配送，进度可查</small></span></span>
+      <span><b>付</b><span><strong>货到付款</strong><small>验货收货，更加放心</small></span></span>
+    </div>
+  </div>
+
+  <div class="catalog-tools">
+    <div class="searchbar">
+      <input id="searchInput" placeholder="搜索酒品名称…" oninput="applyFilter()">
+    </div>
+    <div class="chips" id="aromaChips">
+      <span class="chip on" data-aroma="">全部</span>
+      <span class="chip" data-aroma="酱香型">酱香型</span>
+      <span class="chip" data-aroma="浓香型">浓香型</span>
+      <span class="chip" data-aroma="清香型">清香型</span>
+    </div>
+  </div>
+
+  <div class="section-title">
+    <h2>热销酒品</h2>
+    <span class="count" id="countTxt">共 {{ rows|length }} 款</span>
+  </div>
+
+  <div class="grid2" id="wineGrid">
+    {# ★ 必须用 r.idx（真实 wine_index）：列表已过滤掉下架酒品，
+       用 loop.index0 会让详情页打到别的酒上（T4）。 #}
+    {% for r in rows %}
+    {% set w = r.w %}
+    <a class="p-card wine-item" href="/wine/{{ r.idx }}" data-name="{{ w.name }}" data-aroma="{{ w.aroma }}">
+      <div class="p-img">
+        {% if w.img and w.img.startswith('http') %}
+          <img src="{{ w.img }}">
+        {% else %}
+          <div class="product-packshot" aria-hidden="true"><svg class="bottle"><use href="#ic-bottle"/></svg><span>{{ w.name[:2] }}</span></div>
+        {% endif %}
+      </div>
+      <div class="p-body">
+        <div class="p-name">{{ w.name }}</div>
+        <div class="p-meta">{{ w.abv }}</div>
+        <div class="p-tags">
+          <span class="tag-chip">{{ w.aroma }}</span>
+          {% if w.stock > 0 %}<span class="tag-chip ghost">在售</span>{% else %}<span class="tag-chip ghost">暂缺</span>{% endif %}
+        </div>
+        <div class="p-price">¥{{ w.price }}<span class="unit"> /瓶</span>
+        {% if w.get('box_price') %}<span class="unit"> · 整箱¥{{ w.box_price }}</span>{% endif %}</div>
+      </div>
+    </a>
+    {% else %}
+    <div class="empty storefront-empty">
+      <div class="ico"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M4 10h16v10H4z"/><path d="M3 10l2-6h14l2 6M9 14h6"/></svg></div>
+      <div class="txt"><strong>店铺正在准备商品</strong><small>当前门店暂未上架酒品，请稍后再来看看。</small></div>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="empty" id="noResult" style="display:none;"><svg class="ico ico-stroke" viewBox="0 0 24 24" style="width:42px;height:42px;color:var(--accent);"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><div class="txt">没有找到相关酒品</div></div>
+</div>
+
+<div class="bottom-nav">
+  <a class="active" href="/s/{{ current_shop_slug }}"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>首页</a>
+  <a href="/cart" style="position:relative;"><svg class="ico ico-stroke" viewBox="0 0 24 24"><path d="M3 4h2l2.4 12.2a2 2 0 0 0 2 1.8h8.6a2 2 0 0 0 2-1.6L21 8H6"/><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>购物车<span class="cart-badge" id="cartBadge" style="display:none;"></span></a>
+  <a href="/customer"><svg class="ico ico-stroke" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg>我的</a>
+</div>
+
+<button class="ai-fab" id="aiFab" aria-label="AI 助手">酒</button>
+<div class="ai-panel" id="aiPanel">
+  <div class="ai-head"><span>酒类销售助手</span><span class="close" onclick="toggleAI()">×</span></div>
+  <div class="ai-body" id="aiBody">
+    <div class="ai-msg bot">您好，想了解哪款酒？价格、香型、产地都可以问我～</div>
+  </div>
+  <div class="ai-foot">
+    <input id="aiInput" placeholder="输入您的问题…" onkeydown="if(event.key==='Enter')sendAI()">
+    <button class="btn btn-primary btn-sm" onclick="sendAI()">发送</button>
+  </div>
+</div>
+
+<style>
+.cart-badge{position:absolute;top:2px;right:calc(50% - 22px);background:var(--red);color:#fff;font-size:10px;min-width:16px;height:16px;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 4px;}
+</style>
+
+<script>
+var curAroma = '';
+function applyFilter(){
+  var q = document.getElementById('searchInput').value.trim();
+  var items = document.querySelectorAll('.wine-item');
+  var shown = 0;
+  items.forEach(function(el){
+    var name = el.getAttribute('data-name');
+    var aroma = el.getAttribute('data-aroma');
+    var okName = !q || name.indexOf(q) >= 0;
+    var okAroma = !curAroma || aroma === curAroma;
+    if(okName && okAroma){ el.style.display=''; shown++; } else { el.style.display='none'; }
+  });
+  document.getElementById('countTxt').textContent = '共 '+shown+' 款';
+  document.getElementById('noResult').style.display = shown===0 ? 'block' : 'none';
+}
+document.querySelectorAll('.chip').forEach(function(c){
+  c.addEventListener('click', function(){
+    document.querySelectorAll('.chip').forEach(function(x){x.classList.remove('on');});
+    c.classList.add('on');
+    curAroma = c.getAttribute('data-aroma');
+    applyFilter();
+  });
+});
+function updateBadge(){
+  var n = 0;
+  try{ JSON.parse(localStorage.getItem('wine_cart')||'[]').forEach(function(i){n+=i.qty;}); }catch(e){}
+  var b = document.getElementById('cartBadge');
+  if(n>0){ b.style.display='flex'; b.textContent=n>99?'99+':n; } else { b.style.display='none'; }
+  var h = document.getElementById('headCartCount'); if(h){ h.textContent=n>0?'('+n+')':''; }
+}
+function toggleAI(){ document.getElementById('aiPanel').classList.toggle('open'); }
+function sendAI(){
+  var inp=document.getElementById('aiInput'),q=inp.value.trim(); if(!q)return;
+  var body=document.getElementById('aiBody');
+  body.innerHTML+='<div class="ai-msg me">'+q.replace(/</g,'&lt;')+'</div>'; inp.value=''; body.scrollTop=body.scrollHeight;
+  fetch('/ask', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:'q='+encodeURIComponent(q)})
+    .then(r=>r.text()).then(t=>{ body.innerHTML+='<div class="ai-msg bot">'+t.replace(/</g,'&lt;')+'</div>'; body.scrollTop=body.scrollHeight; });
+}
+updateBadge();
+</script>
+{% endblock %}

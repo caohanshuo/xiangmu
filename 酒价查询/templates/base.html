@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+  <meta name="theme-color" content="#D6453F">
+  <title>{% block title %}酒行通{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=42">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <!-- 复用的内联 SVG 符号（酒瓶等） -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="ic-bottle" viewBox="0 0 40 100">
+      <path d="M17 6 h6 v20 c0 3 8 5 8 16 v46 a6 6 0 0 1 -6 6 H15 a6 6 0 0 1 -6 -6 V42 c0 -11 8 -13 8 -16 Z"/>
+      <rect x="16" y="2" width="8" height="5" rx="1.5"/>
+    </symbol>
+  </svg>
+
+  <!-- 店内不提供跨店切换入口，保持各店铺独立；买家凭店主给的专属链接进对应店 -->
+
+
+
+  {% block body %}{% endblock %}
+
+  {% block scripts %}{% endblock %}
+
+  <script>
+  // All unsafe same-origin requests carry the session CSRF token.
+  (function () {
+    var token = {{ csrf_token()|tojson }};
+    document.querySelectorAll('form[method="post"], form[method="POST"]').forEach(function (form) {
+      if (!form.querySelector('input[name="csrf_token"]')) {
+        var input = document.createElement('input');
+        input.type = 'hidden'; input.name = 'csrf_token'; input.value = token;
+        form.appendChild(input);
+      }
+    });
+    var originalFetch = window.fetch;
+    window.fetch = function (input, init) {
+      init = init || {};
+      var method = String(init.method || 'GET').toUpperCase();
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+        var headers = new Headers(init.headers || {});
+        headers.set('X-CSRF-Token', token);
+        init.headers = headers;
+      }
+      return originalFetch(input, init);
+    };
+  })();
+  </script>
+
+  <!-- 浮动 AI 气泡：可拖动 + 点击开合（仅客户端页面有 #aiFab，其余页面自动跳过） -->
+  <script src="{{ url_for('static', filename='ai_fab.js') }}?v=2"></script>
+  <script src="{{ url_for('static', filename='region-picker.js') }}?v=1"></script>
+</body>
+</html>

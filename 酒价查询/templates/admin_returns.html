@@ -1,0 +1,38 @@
+{% extends "admin_base.html" %}
+{% set active_nav = 'returns' %}
+{% block title %}退换货 · 管理后台{% endblock %}
+{% block page_title %}退换货{% if pending %} <span class="mini">（待处理 {{ pending }} 件）</span>{% endif %}{% endblock %}
+{% block content %}
+  <div class="stack">
+    {% for r in returns %}
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+        <div>
+          <div style="font-weight:700;font-size:15px;">
+            <span class="badge {% if r.type=='退货' %}badge-out{% else %}badge-low{% endif %}">{{ r.type }}</span>
+            订单 #{{ r.order_id }}
+          </div>
+          <div class="wine-meta" style="margin-top:4px;">{{ r.items_txt }}</div>
+          <div class="wine-meta">{{ r.customer }} · {{ r.phone }}</div>
+          <div style="font-size:13px;color:var(--text-2);margin-top:6px;"> {{ r.reason }}</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="wine-price" style="font-size:18px;">¥{{ r.amount }}</div>
+          <div class="wine-meta">{{ r.bottles }} 瓶 · {{ r.date }}</div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;border-top:1px solid var(--line);padding-top:12px;">
+        {% if r.status == '待处理' %}
+          <span class="badge badge-pending">待处理</span>
+          <form method="post" action="/admin/return/{{ r.return_id }}/complete" style="display:inline;" onsubmit="return confirm('确认完成该{% if r.type=='退货' %}退货（将回补 {{ r.bottles }} 瓶库存）{% else %}换货{% endif %}？')"><button class="btn btn-success btn-sm" type="submit">完成处理</button></form>
+        {% else %}
+          <span class="badge badge-done">已完成</span>
+          <span class="wine-meta">已归档</span>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+      <div class="empty"><div class="ico">↩️</div><div class="txt">暂无退换申请</div></div>
+    {% endfor %}
+  </div>
+{% endblock %}
